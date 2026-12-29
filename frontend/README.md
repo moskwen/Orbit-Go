@@ -6,6 +6,10 @@ This is a hardware test build for the GameStation Go with the community SD layou
 
 ## Orbit 0.10
 
+### Home no RetroArch Net
+
+Na pasta frontend, use `python3 home_fix.py /Volumes/atari` para atualizar uma instalação 0.10. O botão Home (SDL 28) solicita saída com um toque. MENU (13) permanece separado. O Orbit volta quando o jogo foi aberto pela biblioteca. A opção de confirmação dupla do Net fica desativada. O perfil clássico e emuladores independentes não são alterados. Para desfazer, acrescente `--restore` enquanto os dois arquivos permanecerem iguais aos instalados. Referência de botões no [launcher comunitário](https://github.com/kefren68/AGSG_CCF_FE).
+
 Para atualizar um cartão 0.9 original, execute `python3 upgrade10.py /Volumes/atari` nesta pasta. Para restaurar os quatro arquivos da versão anterior, use o mesmo comando com `--restore`. Fontes e dados locais permanecem no cartão. Os scripts antigos são históricos e não instalam todos os recursos da 0.10.
 
 - Ajustes → Scraper de títulos. O modo local lê gamelist.xml e limpa sufixos de arquivos. O modo online lê os catálogos [No-Intro](https://github.com/libretro/libretro-database/tree/master/metadat/no-intro) e [MAME 2003](https://github.com/libretro/mame2003-libretro/blob/master/metadata/mame2003.xml) por sistema. Não envia ROMs. O nome normalizado é uma aproximação, sem verificação da edição por hash. Alguns sistemas só têm limpeza local. O cache titles.tsv não altera os arquivos originais. Para desfazer, escolha Restaurar nomes originais.
