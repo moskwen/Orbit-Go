@@ -3,7 +3,7 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.8 startup"
+echo "Orbit 0.9 startup"
 date
 if [ -r /etc/init.d/S50ui ]; then
     for item in .useLauncher launcher.sh AGSG_CCF_FE; do

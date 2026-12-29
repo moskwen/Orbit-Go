@@ -68,3 +68,13 @@ with TemporaryDirectory() as tmp:
     run('a><','0 0 22 0')
     run('a<','0 12 22 0')
     print('OK: L/R page navigation')
+    (root/'index.tsv').write_text('NES\tNES/Zebra.nes\tZebra\t0\nNES\tNES/Atlas.nes\tAtlas\t0\n')
+    run('m','0 0 1 0')
+    assert (root/'browse.cfg').read_text().strip()=='1 0'
+    run('amddaba','NES/Atlas.nes',42)
+    assert (root/'browse.cfg').read_text().strip()=='1 1'
+    run('mddaba','NES/Zebra.nes',42)
+    run('mda','0 1 2 0')
+    run('mab','0 0 2 0')
+    run('syddb','0 0 2 0')
+    print('OK: system view, sort persistence, random selection, info and options')

@@ -1,8 +1,19 @@
-# Orbit Go 0.8 alpha · Atari GameStation Go
+# Orbit Go 0.9 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.8 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.9 still needs device validation. Do not flash firmware to try it.
+
+## Orbit 0.9 · Biblioteca
+
+Para instalar a versão atual sobre a 0.7, use `python3 upgrade08.py /Volumes/atari` na pasta frontend. Sobre a versão 0.8, use `python3 upgrade09.py /Volumes/atari`. Para restaurar, repita o comando com `--restore`. O cartão deve estar montado e ter os arquivos originais da versão indicada.
+
+![Carrossel com dados de demonstração](wheel.png)
+
+- Em Consoles, MENU (botão de configurações, código 13) alterna entre carrossel vertical e lista. Cima e baixo mudam de sistema. A prévia mostra o título mais recente do sistema entre os últimos 30 jogos, ou o primeiro do índice.
+- Na lista de jogos, MENU abre opções. Outra forma de chegar lá é SELECT e Y na primeira linha do Control Studio. A ficha tenta ler o gamelist.xml local quando o cache está vazio. A busca não envia dados para a internet.
+- Em Ordenar, use esquerda e direita para alternar entre a ordem do cartão, A–Z, Z–A e favoritos primeiro. B fecha. O arquivo browse.cfg guarda a vista e a ordem. O Game Switcher mantém a ordem cronológica.
+- Surpreenda-me sorteia outro título na lista atual, inclusive com filtro ou busca T9. Aperte A para iniciar o jogo escolhido.
 
 ## Orbit 0.8 · Aparência
 

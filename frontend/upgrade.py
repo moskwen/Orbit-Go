@@ -42,4 +42,4 @@ except BaseException:
     raise
 copy(src/'preview-armhf',ui/'preview-armhf')
 for n in ['OFL-Barlow.txt','OFL-Oxanium.txt','space.font','oxanium.font','barlow.font']:copy(src/n,ui/n)
-print('Orbit 0.8 verified')
+print('Orbit 0.9 verified')
