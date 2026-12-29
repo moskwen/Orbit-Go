@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.9 alpha · System carousel, list options, Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
+[**0.10 alpha · Title scraper, Net game routing, System carousel, list options, Arcade Explorer, Media Center, LED Studio and 25 palettes**](frontend/README.md)
 
 ![System carousel with sample data](frontend/wheel.png)
 

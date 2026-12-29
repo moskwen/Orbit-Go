@@ -1,9 +1,9 @@
 // Single active font atlas. Each stored row omits transparent margins.
 static int styling,styleRow;
-enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, NSTYLE};
+enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, NSTYLE};
 static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
-static const int limits[NSTYLE]={3,3,5,4,3,2,2};
-static const char*fontFiles[]={"space.font","oxanium.font","barlow.font"};
+static const int limits[NSTYLE]={12,3,5,4,3,2,2,3};
+static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font"};
 static int readPacked(FILE*f){
  for(int layer=0;layer<(style[SCALE]+1)*3;layer++){
   for(int n=0;n<228;n++){
@@ -29,8 +29,8 @@ static int loadFace(void){
 static void readAppearance(void){
  FILE*f=fopen("appearance.cfg","r");
  if(!f){if(!moving)style[SCENE]=0;return;}
- int vals[NSTYLE],ok=1;
- for(int i=0;i<NSTYLE;i++)if(fscanf(f,"%d",vals+i)!=1||vals[i]<0||vals[i]>=limits[i]){ok=0;break;}
+ int vals[NSTYLE]={0},ok=1;
+ for(int i=0;i<NSTYLE;i++){int rc=fscanf(f,"%d",vals+i);if(i==STATUSMODE&&rc==EOF)break;if(rc!=1||vals[i]<0||vals[i]>=limits[i]){ok=0;break;}}
  fclose(f);if(ok)memcpy(style,vals,sizeof style);
  moving=style[SCENE]!=0;
 }
@@ -97,14 +97,14 @@ static void backdrop(int a){
  }
 }
 static void appearanceView(int a){
- static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia"};
- static const char*values[][5]={{"Space Grotesk","Oxanium","Barlow"},{"Pequeno","Médio","Grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"}};
+ static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores"};
+ static const char*values[][12]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2"},{"Pequeno","Médio","Grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"}};
  label(28,91,405,1,a,"Aparência");
  label(452,91,320,0,muted,"PRÉVIA AO VIVO");
  glass(26,123,398,290);glass(444,123,330,290);
  for(int i=0;i<NSTYLE;i++){
-  int y=144+i*41,fg=i==styleRow?bg:white;
-  if(i==styleRow)box(26,y-18,398,36,a);
+  int y=142+i*36,fg=i==styleRow?bg:white;
+  if(i==styleRow)box(26,y-16,398,32,a);
   label(39,y,181,1,fg,keys[i]);label(225,y,195,1,i==styleRow?bg:a,values[i][style[i]]);
  }
  label(461,151,303,0,a,"BIBLIOTECA     /     03");

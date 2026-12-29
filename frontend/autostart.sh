@@ -2,8 +2,13 @@
 # Optional SD hook for the script-based launcher patch only.
 sd=/mnt/sdcard
 ui=$sd/bin/OrbitUI
-fallback(){ exec sh "$ui/launcher.original" "$@"; }
+echo "launcher.sh invoked" >"$ui/boot-attempt.log"
+fallback(){ echo "fallback" >>"$ui/boot-attempt.log"; exec sh "$ui/launcher.original" "$@"; }
 [ -f "$sd/.useLauncher" ] && [ ! -e "$sd/.orbit-off" ] || fallback "$@"
+for delay in 1 2 3; do
+    [ -s /sdcard/bin/OrbitUI/run.sh ] && break
+    sleep 1
+done
 [ -s /sdcard/bin/OrbitUI/run.sh ] && [ -s "$ui/orbit-armhf" ] || fallback "$@"
 mkdir /tmp/orbit-started 2>/dev/null || fallback "$@"
 mode=handheld

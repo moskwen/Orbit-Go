@@ -4,26 +4,42 @@ static int page,cursor,led,fetchInfo;
 static char details[6][512];
 static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
 static const char*media[]={"Importar este jogo","Importar sistema","Buscar capa online","Buscar até 20 capas","Vídeos locais","Atualizar ficha"};
-static const char*heading[]={"","Arcade Explorer","LED Studio","RetroAchievements","Game Info","Media Center"};
+static const char*heading[]={"","Arcade Explorer","LED Studio","Scraper de títulos","Game Info","Media Center"};
 static int sensor(const char*path){
  FILE*f=fopen(path,"r");int n=-1;
  if(f){if(fscanf(f,"%d",&n)!=1)n=-1;fclose(f);}return n;
 }
 static void statusBar(int a){
- static char msg[128];static Uint32 next;
+ static char clock[16]="--:--",bat[20]="--";
+ static int power=-1,wifi=-1;static Uint32 next;
  if(!next||SDL_TICKS_PASSED(sGetTicks(),next)){
   next=sGetTicks()+10000;
-  int power=sensor("/sys/class/power_supply/battery/capacity");
+  power=sensor("/sys/class/power_supply/battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/axp20x-battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/BAT0/capacity");
-  int wifi=sensor("/sys/class/net/wlan0/carrier");
-  char bat[20]="--",clock[16]="SEM HORA";
-  if(power>=0&&power<=100)snprintf(bat,sizeof bat,"%d%%",power);
+  wifi=sensor("/sys/class/net/wlan0/carrier");
+  if(power<0||power>100){power=-1;strcpy(bat,"?");}else snprintf(bat,sizeof bat,"%d%%",power);
   time_t now=time(NULL);struct tm*t=localtime(&now);
-  if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);else strcpy(clock,"--:--");
-  snprintf(msg,sizeof msg,"WI-FI  %s     BAT  %s     %s",wifi==1?"ON":wifi==0?"OFF":"--",bat,clock);
+  if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);
  }
- label(502,33,276,0,a,msg);
+ if(style[STATUSMODE]==1){
+  char msg[100];snprintf(msg,sizeof msg,"WI-FI %s    BAT %s    %s",wifi==1?"ON":wifi==0?"OFF":"?",bat,clock);
+  label(502,33,276,0,a,msg);return;
+ }
+ int x=style[STATUSMODE]==2?569:621,c=wifi==1?a:muted;
+ for(int j=0;j<3;j++){
+  int radius=5+5*j;
+  for(int i=-radius;i<=radius;i++)box(x+i,40-radius+i*i/(3*radius),2,2,c);
+ }
+ box(x-1,39,4,4,c);
+ if(wifi==0)for(int i=0;i<21;i++)box(x-11+i,23+i,2,3,0xff7386);
+ if(wifi<0)label(x+17,33,13,0,white,"?");
+ x+=40;c=power>=0&&power<20?0xff7386:a;
+ box(x,25,32,16,c);box(x+2,27,28,12,bg);box(x+32,30,3,6,c);
+ if(power>0)box(x+4,29,(power*24+99)/100,8,c);
+ if(power<0)label(x+11,33,16,0,white,"?");
+ if(style[STATUSMODE]==2)label(x+40,33,57,0,c,bat);
+ label(714,33,66,0,white,clock);
 }
 static int maskOf(Game g){
  return g.flags|(g.rotate?8:0)|(g.flip?16:0)|(g.control==4?16:g.control?1<<(g.control-1):0);
@@ -31,9 +47,13 @@ static int maskOf(Game g){
 static void readInfo(Game*g){
  char path[80];snprintf(path,sizeof path,"covers/%08x.info",key(g->path));
  memset(details,0,sizeof details);
- FILE*f=fopen(path,"r");if(!f)return;
- for(int i=0;i<6&&fgets(details[i],512,f);i++)details[i][strcspn(details[i],"\r\n")]=0;
- fclose(f);
+ FILE*f=fopen(path,"r");
+ if(f){for(int i=0;i<6&&fgets(details[i],512,f);i++)details[i][strcspn(details[i],"\r\n")]=0;fclose(f);}
+ const char*m=metadata[g-games];
+ if(m){const char*t=strchr(m,'\t');if(t){
+  if(!*details[0])snprintf(details[0],512,"%.*s",(int)(t-m),m);
+  if(!*details[2])snprintf(details[2],512,"%s",t+1);
+ }}
 }
 static void dashboard(int a){
  char buf[256];
@@ -41,8 +61,13 @@ static void dashboard(int a){
  label(40,100,370,2,a,heading[page]);
  if(page>=4)label(347,100,416,1,white,games[rows[pos]].name);
  if(page==3){
-  const char*lines[]={"Use sua conta no RetroArch Net.","Settings → Achievements → Username / Password","Carregue o jogo no Net com um core compatível.","Quick Menu → Achievements mostra o progresso.","Modo casual. O Orbit não solicita a sua senha."};
-  for(int j=0;j<5;j++)label(44,157+j*47,710,1,j?white:a,lines[j]);
+  const char*items[]={"Ler gamelist.xml e limpar nomes","Buscar títulos online","Restaurar nomes originais"};
+  const char*subtitle[]={"Usa os dados e nomes do cartão.","Baixa catálogos do Libretro. Wi-Fi necessário.","Volta aos títulos do índice, sem mudar as ROMs."};
+  for(int j=0;j<3;j++){
+   int y=163+j*79;if(cursor==j)box(38,y-22,721,70,a);
+   label(52,y,675,1,cursor==j?bg:white,items[j]);
+   label(52,y+30,675,0,cursor==j?bg:muted,subtitle[j]);
+  }
  }else if(page==4){
   Game g=games[rows[pos]];
   snprintf(buf,sizeof buf,"%s     /     %s     /     %s",names[g.system],*details[0]?details[0]:"Ano desconhecido",*details[1]?details[1]:"Sem gênero");
@@ -63,7 +88,7 @@ static void dashboard(int a){
    label(590,y,160,0,fg,buf);
   }
  }
- label(42,430,715,0,a,*notice?notice:page==3?(netAvailable?"A Abrir Net com conquistas    B Voltar":"RetroArch Net ausente    B Voltar"):page==4?"A Atualizar ficha    → Media Center    B Voltar":page==5?"A Executar    B Voltar / cancelar    ← Game Info":page==2?"A Aplicar ao menu    B Voltar":"A Explorar    B Voltar");
+ label(42,430,715,0,a,*notice?notice:page==3?"A Executar    B Cancelar / voltar":page==4?"A Atualizar ficha    → Media Center    B Voltar":page==5?"A Executar    B Voltar / cancelar    ← Game Info":page==2?"A Aplicar ao menu    B Voltar":"A Explorar    B Voltar");
 }
 static void fetch(Game*g,const char*mode){
  batch=!strcmp(mode,"batch")||!strcmp(mode,"import");
@@ -77,7 +102,7 @@ static int pageAction(int k){
  notice="";
  if(k==3||k==6){page=0;return 0;}
  if(page>=4&&(k==30||k==31)){page=9-page;cursor=0;readInfo(&games[rows[pos]]);return 0;}
- int n=page==5?6:5;
+ int n=page==3?3:page==5?6:5;
  if(k==29||k==32)cursor=(cursor+(k==29?n-1:1))%n;
  if(k!=1)return 0;
  if(page==1){filter=cursor+1;tab=searching=pos=top=page=0;sys=-1;rebuild();}
@@ -85,7 +110,9 @@ static int pageAction(int k){
   FILE*f=fopen("lights.tmp","w");if(!f){notice="Erro ao salvar";return 0;}
   fprintf(f,"%d\n",cursor);if(fclose(f)||rename("lights.tmp","lights")){notice="Erro ao salvar";return 0;}
   led=cursor;save(2);return 44;
- }else if(page==3){if(netAvailable){save(2);return 46;}}
+ }else if(page==3){
+  if(total){fetch(&games[0],cursor==0?"titles":cursor==1?"catalog":"original");batch=1;}
+ }
  else if(page==4||cursor==5)fetch(&games[rows[pos]],"info");
  else if(cursor==4){
   if(videoOff){if(!unlink("video.off"))videoOff=0;}

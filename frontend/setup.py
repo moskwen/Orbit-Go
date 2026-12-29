@@ -66,7 +66,7 @@ patched=original.replace(b'# Orbit Go 0.1',hook+b'# Orbit Go 0.1')
 marker=b'#Change the button LEDs'
 if patched.count(marker)!=1:sys.exit('Unsupported control hook')
 patched=patched.replace(marker,b'if [ "$ORBIT_PROFILE" = "yes" ]; then . /sdcard/bin/OrbitUI/profile.sh; fi\n'+marker)
-extras=['OFL-Barlow.txt','OFL-Oxanium.txt','space.font','oxanium.font','barlow.font','preview-armhf','orbit.atlas','scrape.sh','SpaceGrotesk.ttf','OFL.txt','profile.sh','scrape-armhf','cacert.pem']
+extras=['audiowide.font', 'changa.font', 'exo2.font', 'ibmplexmono.font', 'orbitron.font', 'rajdhani.font', 'rubik.font', 'saira.font', 'tektur.font', 'OFL-audiowide.txt', 'OFL-changa.txt', 'OFL-exo2.txt', 'OFL-ibmplexmono.txt', 'OFL-orbitron.txt', 'OFL-rajdhani.txt', 'OFL-rubik.txt', 'OFL-saira.txt', 'OFL-tektur.txt']+['OFL-Barlow.txt','OFL-Oxanium.txt','space.font','oxanium.font','barlow.font','preview-armhf','orbit.atlas','scrape.sh','SpaceGrotesk.ttf','OFL.txt','profile.sh','scrape-armhf','cacert.pem']
 for name in extras:
     if not (src/name).is_file():sys.exit('Missing '+name)
 ui.mkdir()

@@ -57,3 +57,31 @@ orbit_profile() {
     APPEND_CFG="$APPEND_CFG|$orbit_extra"
 }
 orbit_profile
+
+# The SD script invokes $RETRO_BINARY -c cfg -L core [content] --appendconfig overlay.
+# Route only Orbit launches of libretro cores, leaving standalone emulators alone.
+orbit_net_game() (
+    shift 4
+    export HOME="$orbit_net" XDG_CONFIG_HOME="$orbit_net"
+    export LIBRETRO_DIRECTORY="$orbit_net/cores"
+    export LIBRETRO_INFO_PATH="$orbit_net/info"
+    export LIBRETRO_ASSETS_DIRECTORY="$orbit_net/assets"
+    export LIBRETRO_VIDEO_SHADER_DIRECTORY="$orbit_net/shaders"
+    echo "Orbit engine=Net core=$GAME_LIB"
+    /tmp/orbit-net-game -c "$orbit_net/config/net.cfg" -L "$orbit_net/cores/$GAME_LIB" "$@"
+    rc=$?
+    rm -f /tmp/orbit-net-game
+    exit "$rc"
+)
+orbit_net=/sdcard/bin/OrbitNet
+case "$GAME_LIB" in
+    *_libretro.so)
+        if [ ! -e /sdcard/bin/OrbitUI/classic.mode ] &&
+           [ -s "$orbit_net/cores/$GAME_LIB" ] && [ -s "$orbit_net/config/net.cfg" ] &&
+           [ -s "$orbit_net/retroarch-net" ] &&
+           cp "$orbit_net/retroarch-net" /tmp/orbit-net-game && chmod +x /tmp/orbit-net-game; then
+            RETRO_BINARY=orbit_net_game
+        else
+            echo "Orbit engine=Classic core=$GAME_LIB" >&2
+        fi ;;
+esac

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"regexp"
+	"unicode"
 
 	_ "image/png"
 	"io"
@@ -232,6 +234,9 @@ func main() {
 		os.Exit(2)
 	}
 	mode, p := os.Args[1], os.Args[2]
+	if mode == "titles" || mode == "catalog" || mode == "original" {
+		os.Exit(scanTitles(mode))
+	}
 	if mode != "batch" && mode != "import" {
 		os.Exit(one(mode, p))
 	}
@@ -409,4 +414,222 @@ func one(mode, p string) int {
 		}
 	}
 	return 3
+}
+
+// Match metadata without changing a ROM path or the launcher's original index.
+type record struct{ title, year, dev string }
+
+func plain(s string) string { return strings.Join(strings.Fields(s), " ") }
+func display(s string) string {
+	s = plain(strings.ReplaceAll(s, "_", " "))
+	for {
+		v := suffix.ReplaceAllString(s, "")
+		if v == s || v == "" {
+			break
+		}
+		s = plain(v)
+	}
+	if strings.HasSuffix(s, ", The") {
+		s = "The " + strings.TrimSuffix(s, ", The")
+	}
+	return s
+}
+
+var suffix = regexp.MustCompile("(?i) +(?:\\[[^]]+\\]|\\((?:USA|Europe|Japan|World|Brazil|France|Germany|Spain|Italy|En|Rev [^)]*|19[789][0-9]|20[012][0-9])(?:[, /][^)]*)?\\))$")
+var yearTag = regexp.MustCompile("\\(((?:19[789]|20[012])[0-9])\\)")
+
+func norm(s string) string {
+	return strings.ToLower(strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, display(s)))
+}
+func titlesFor(system string) (map[string]record, bool) {
+	result := map[string]record{}
+	repo := repos[system]
+	if repo == "" {
+		return result, true
+	}
+	endpoint := "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/" + url.PathEscape(strings.ReplaceAll(repo, "_", " ")+".dat")
+	if system == "mame" {
+		endpoint = "https://raw.githubusercontent.com/libretro/mame2003-libretro/master/metadata/mame2003.xml"
+	}
+	resp, err := client.Get(endpoint)
+	if err != nil {
+		return result, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 404 {
+		return result, true
+	}
+	if resp.StatusCode != 200 {
+		return result, false
+	}
+	rd := io.LimitReader(resp.Body, 32<<20)
+	if system == "mame" {
+		d := xml.NewDecoder(rd)
+		for {
+			t, e := d.Token()
+			if e == io.EOF {
+				break
+			}
+			if e != nil {
+				return result, false
+			}
+			v, ok := t.(xml.StartElement)
+			if !ok || v.Name.Local != "game" {
+				continue
+			}
+			var g struct {
+				Name  string `xml:"name,attr"`
+				Title string `xml:"description"`
+				Year  string `xml:"year"`
+				Dev   string `xml:"manufacturer"`
+			}
+			if d.DecodeElement(&g, &v) != nil {
+				return result, false
+			}
+			result[strings.ToLower(g.Name)] = record{display(g.Title), plain(g.Year), plain(g.Dev)}
+		}
+	} else {
+		scan := bufio.NewScanner(rd)
+		inGame := false
+		for scan.Scan() {
+			line := strings.TrimSpace(scan.Text())
+			if line == "game (" {
+				inGame = true
+				continue
+			}
+			if !inGame || !strings.HasPrefix(line, "name \"") {
+				continue
+			}
+			inGame = false
+			name := display(strings.TrimSuffix(strings.TrimPrefix(line, "name \""), "\""))
+			key := norm(name)
+			if key == "" {
+				continue
+			}
+			if old, ok := result[key]; ok && old.title != name {
+				result[key] = record{}
+				continue
+			}
+			result[key] = record{title: name}
+		}
+		if scan.Err() != nil {
+			return result, false
+		}
+	}
+	return result, len(result) > 0
+}
+func scanTitles(mode string) int {
+	if mode == "original" {
+		if os.WriteFile("original.names", []byte("1"), 0644) != nil {
+			return 6
+		}
+		if e := os.Remove("titles.tsv"); e != nil && !os.IsNotExist(e) {
+			return 6
+		}
+		return 0
+	}
+	root := os.Getenv("ORBIT_TEST_GAMES")
+	if root == "" {
+		root = "/sdcard/Games"
+	}
+	index, e := os.Open("index.tsv")
+	if e != nil {
+		return 6
+	}
+	defer index.Close()
+	tmp, e := os.Create("titles.pending")
+	if e != nil {
+		return 6
+	}
+	defer tmp.Close()
+	out := bufio.NewWriter(tmp)
+	scan := bufio.NewScanner(index)
+	var last, system string
+	var cat map[string]record
+	total, hits, missing, online := 0, 0, 0, 0
+	progress := func(s string) { os.WriteFile("media.progress", []byte(s), 0644) }
+	for scan.Scan() {
+		fields := strings.Split(scan.Text(), "\t")
+		if len(fields) < 3 {
+			continue
+		}
+		path := fields[1]
+		parts := strings.Split(path, "/")
+		if len(parts) != 2 || !filepath.IsLocal(path) || parts[0] == ".." || parts[1] == ".." {
+			continue
+		}
+		folder, file := parts[0], parts[1]
+		if last != folder {
+			entries = map[string]Entry{}
+			loaded = false
+			cat = nil
+			last = folder
+			system = strings.ToLower(strings.ReplaceAll(folder, " ", ""))
+			progress(fmt.Sprintf("%s   /   %d jogos   /   B Cancelar", folder, total))
+			if mode == "catalog" && repos[system] != "" {
+				var ok bool
+				cat, ok = titlesFor(system)
+				if !ok {
+					missing++
+				} else if len(cat) > 0 {
+					online++
+				}
+				if missing >= 3 && online == 0 {
+					return 5
+				}
+			}
+		}
+		stem := strings.TrimSuffix(file, filepath.Ext(file))
+		m := info(filepath.Join(root, folder), file)
+		key := norm(stem)
+		if system == "mame" {
+			key = strings.ToLower(stem)
+		}
+		v := cat[key]
+		title := display(fields[2])
+		if year := yearTag.FindStringSubmatch(stem); year != nil {
+			if i := strings.Index(stem, year[0]); i > 0 {
+				title = display(stem[:i])
+			}
+			if v.year == "" {
+				v.year = year[1]
+			}
+		}
+		if v.title != "" {
+			title = v.title
+		}
+		if t := plain(m.Name); t != "" && (v.title == "" || !strings.EqualFold(t, stem)) {
+			title = t
+		}
+		if len(m.Date) >= 4 {
+			v.year = m.Date[:4]
+		}
+		if m.Dev != "" {
+			v.dev = m.Dev
+		} else if m.Publisher != "" {
+			v.dev = m.Publisher
+		}
+		if title == "" {
+			title = fields[2]
+		}
+		if title != fields[2] {
+			hits++
+		}
+		total++
+		fmt.Fprintf(out, "%s\t%.180s\t%.4s\t%.80s\n", path, title, plain(v.year), plain(v.dev))
+	}
+	if mode == "catalog" && online == 0 {
+		return 5
+	}
+	if total == 0 || scan.Err() != nil || out.Flush() != nil || tmp.Sync() != nil || tmp.Close() != nil || os.Rename("titles.pending", "titles.tsv") != nil {
+		return 6
+	}
+	os.Remove("original.names")
+	progress(fmt.Sprintf("%d jogos   /   %d nomes alterados   /   %d falhas", total, hits, missing))
+	return 0
 }

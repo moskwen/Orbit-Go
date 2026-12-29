@@ -1,8 +1,18 @@
-# Orbit Go 0.9 alpha · Atari GameStation Go
+# Orbit Go 0.10 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.9 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.10 still needs device validation. Do not flash firmware to try it.
+
+## Orbit 0.10
+
+Para atualizar um cartão 0.9 original, execute `python3 upgrade10.py /Volumes/atari` nesta pasta. Para restaurar os quatro arquivos da versão anterior, use o mesmo comando com `--restore`. Fontes e dados locais permanecem no cartão. Os scripts antigos são históricos e não instalam todos os recursos da 0.10.
+
+- Ajustes → Scraper de títulos. O modo local lê gamelist.xml e limpa sufixos de arquivos. O modo online lê os catálogos [No-Intro](https://github.com/libretro/libretro-database/tree/master/metadat/no-intro) e [MAME 2003](https://github.com/libretro/mame2003-libretro/blob/master/metadata/mame2003.xml) por sistema. Não envia ROMs. O nome normalizado é uma aproximação, sem verificação da edição por hash. Alguns sistemas só têm limpeza local. O cache titles.tsv não altera os arquivos originais. Para desfazer, escolha Restaurar nomes originais.
+- Ajustes → Motor dos jogos. No layout comunitário com a chamada de profile.sh, o Orbit seleciona o Net quando o executável, a configuração e o core estão presentes. O clássico permanece disponível. Binários independentes seguem o script comunitário. O histórico da última execução fica em game.log. A instalação pública não transfere saves entre motores. O Net usa sua própria pasta. Mantenha cópias de segurança antes de trocar de motor e evite misturar estados de versões diferentes.
+- Ajustes → Aparência → Indicadores alterna ícones, texto e ícones com porcentagem. A interrogação indica sensor indisponível.
+- São 25 paletas e 12 fontes, com uma combinação de tamanho e fonte carregada por vez. Fontes adicionais do [Google Fonts](https://github.com/google/fonts/tree/main/ofl) acompanham as licenças OFL. Use atlas.c para gerar os arquivos de glifos.
+- A tela de instruções de conquistas foi removida. O diagnóstico de inicialização registra referências ao launcher em startup-check.txt. A presença de .useLauncher sozinha não confirma suporte do firmware.
 
 ## Orbit 0.9 · Biblioteca
 
@@ -44,7 +54,6 @@ Com a versão original 0.4, rode `python3 upgrade05.py /Volumes/atari`. Com a ve
 - A barra mostra hora local, bateria e conexão de wlan0. Dois traços indicam leitura indisponível. A conexão não garante internet.
 - Em Ajustes, Tema alterna treze paletas. TRON usa uma grade procedural. As outras nove novas paletas são Sakura, Matrix, Âmbar, Gelo, Lava, Mono, Lima, Cosmo e Oceano.
 - Arcade Explorer conta e abre listas por controle e orientação. Os dados dependem das marcações do índice e dos perfis manuais. LED Studio escolhe entre cinco perfis para o menu. A iluminação durante a partida continua sob controle do script do jogo.
-- RetroAchievements abre o RetroArch Net com conquistas em modo casual. Use Settings → Achievements para entrar e carregue o jogo no Net. O serviço recebe dados da conta e da partida. O RetroArch pode guardar um token no cartão. Não compartilhe configurações ou logs pessoais. Consulte o [guia Libretro](https://docs.libretro.com/guides/retroachievements/).
 - Em um jogo, SELECT e esquerda abre Game Info. A lê ano, gênero, fabricante e descrição do gamelist.xml local. SELECT e direita abre Media Center. Os controles de vídeo e a busca estão abaixo.
 
 ![Media Center](media.png)
@@ -67,7 +76,7 @@ A interface desenha em 1024 × 600 com fontes pré-renderizadas e um planeta em 
 
 ### RetroArch Net opcional
 
-Ajustes mostra RetroArch Net quando existe bin/OrbitNet/net.sh. A biblioteca continua no clássico. A integração experimental requer uma compilação própria do [RetroArch 1.22.2](https://github.com/libretro/RetroArch/tree/v1.22.2) ARMv7 hard-float PIE com KMS, GLES2, XMB, rede, SSL, certificados atuais, verificação TLS obrigatória e atualizador online. O pacote público não inclui RetroArch nem cores.
+Ajustes mostra RetroArch Net quando existe bin/OrbitNet/net.sh. Desde a versão 0.10, o Orbit prioriza o Net nos jogos libretro compatíveis. A integração experimental requer uma compilação própria do [RetroArch 1.22.2](https://github.com/libretro/RetroArch/tree/v1.22.2) ARMv7 hard-float PIE com KMS, GLES2, XMB, rede, SSL, certificados atuais, verificação TLS obrigatória e atualizador online. O pacote público não inclui RetroArch nem cores.
 
 Em bin/OrbitNet, o script net.sh espera retroarch-net, recursos e cores locais e config/net.cfg gerado por net/settings.py com profile(texto_da_configuração_XMB). Crie diretórios separados para saves e estados. Com Wi-Fi e data corretos, abra Online Updater → Core Downloader. O [catálogo comunitário ARMv7](https://github.com/zoltanvb/retroarch-cross-compile) distribui código executável de terceiros. Nem todo core é compatível. O teste no Mac verificou o índice e um arquivo via HTTPS. O teste no portátil continua pendente. Consulte last.log se falhar.
 

@@ -3,13 +3,19 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.9 startup"
+echo "Orbit 0.10 startup"
 date
-if [ -r /etc/init.d/S50ui ]; then
-    for item in .useLauncher launcher.sh AGSG_CCF_FE; do
-        grep -qF "$item" /etc/init.d/S50ui && echo "Startup reference: $item"
+# Record only compatibility flags, never copy the firmware or Wi-Fi settings.
+{
+    for init in /etc/init.d/S*; do
+        [ -f "$init" ] && [ -r "$init" ] || continue
+        for pattern in .useLauncher AGSG_CCF_FE launcher.sh; do
+            grep -qF "$pattern" "$init" && echo "${init##*/} references $pattern"
+        done
     done
-fi
+    [ -f /sdcard/.useLauncher ] && echo "marker present"
+    [ -e /tmp/orbit-started ] && echo "hook reached"
+} > startup-check.txt
 # Some boards start in 1970. Let BusyBox sync once if networking is ready.
 if [ "$(date +%Y)" -lt 2020 ] && command -v ntpd >/dev/null && command -v timeout >/dev/null; then
     (cd /tmp && timeout 18 ntpd -n -q -p pool.ntp.org) >/dev/null 2>&1 &
@@ -21,6 +27,9 @@ cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
 /tmp/orbit-ui --probe || { echo "probe failed"; exit 1; }
 killall -9 game game_720p 2>/dev/null
 export GOMEMLIMIT=32MiB GOMAXPROCS=1 SSL_CERT_FILE=/sdcard/bin/OrbitUI/cacert.pem
+if [ ! -e titles.tsv ] && [ ! -e original.names ]; then
+    sh scrape.sh titles all || echo "No local title cache"
+fi
 while :; do
     ball=0; dial=0
     if [ -r state ]; then read -r skin tab system pos anim ball dial filter <state; fi
@@ -58,10 +67,6 @@ while :; do
             fi
             ;;
         44) continue ;;
-        46)
-            printf '%s\n' 'cheevos_enable = "true"' 'cheevos_hardcore_mode_enable = "false"' 'settings_show_achievements = "true"' 'cheevos_richpresence_enable = "false"' >/tmp/orbit-achievements.cfg
-            cat "$1" >>/tmp/orbit-achievements.cfg && sh /sdcard/bin/OrbitNet/net.sh /tmp/orbit-achievements.cfg orbit
-            rm -f /tmp/orbit-achievements.cfg ;;
         45) sh /sdcard/bin/OrbitNet/net.sh "$1" orbit ;;
         43) "$2" --menu -c /sdcard/bin/Orbit/RetroArch.cfg --appendconfig "$1" >retroarch.log 2>&1 ;;
         *) break ;;
