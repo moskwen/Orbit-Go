@@ -1,12 +1,14 @@
-// Single-title cover scraper for Orbit Go. Only "online" permits a network request.
+// Orbit media cache. Only explicit online actions contact Libretro.
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/xml"
 	"fmt"
 	"image"
-	_ "image/jpeg"
+	"image/jpeg"
+
 	_ "image/png"
 	"io"
 	"net/http"
@@ -17,7 +19,7 @@ import (
 	"time"
 )
 
-var repos = map[string]string{"atari2600": "Atari_-_2600", "atari5200": "Atari_-_5200", "atari7800": "Atari_-_7800", "atarilynx": "Atari_-_Lynx", "nes": "Nintendo_-_Nintendo_Entertainment_System", "snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "gameboy": "Nintendo_-_Game_Boy", "gameboycolor": "Nintendo_-_Game_Boy_Color", "gameboyadvance": "Nintendo_-_Game_Boy_Advance", "segagenesis": "Sega_-_Mega_Drive_-_Genesis", "segamastersystem": "Sega_-_Master_System_-_Mark_III", "segagamegear": "Sega_-_Game_Gear", "playstation": "Sony_-_PlayStation", "pcengine": "NEC_-_PC_Engine_-_TurboGrafx_16"}
+var repos = map[string]string{"colecovision": "Coleco_-_ColecoVision", "intellivision": "Mattel_-_Intellivision", "mame": "MAME", "atari2600paddle": "Atari_-_2600", "atari2600homebrew": "Atari_-_2600", "atari2600": "Atari_-_2600", "atari5200": "Atari_-_5200", "atari7800": "Atari_-_7800", "atarilynx": "Atari_-_Lynx", "nes": "Nintendo_-_Nintendo_Entertainment_System", "snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "gameboy": "Nintendo_-_Game_Boy", "gameboycolor": "Nintendo_-_Game_Boy_Color", "gameboyadvance": "Nintendo_-_Game_Boy_Advance", "segagenesis": "Sega_-_Mega_Drive_-_Genesis", "segamastersystem": "Sega_-_Master_System_-_Mark_III", "segagamegear": "Sega_-_Game_Gear", "playstation": "Sony_-_PlayStation", "pcengine": "NEC_-_PC_Engine_-_TurboGrafx_16"}
 
 type Entry struct {
 	Path  string `xml:"path"`
@@ -25,7 +27,14 @@ type Entry struct {
 	Image string `xml:"image"`
 }
 
+var entries = map[string]Entry{}
+var loaded bool
+
 func info(folder, file string) Entry {
+	if loaded {
+		return entries[file]
+	}
+	loaded = true
 	f, e := os.Open(filepath.Join(folder, "gamelist.xml"))
 	if e != nil {
 		return Entry{}
@@ -35,16 +44,14 @@ func info(folder, file string) Entry {
 	for {
 		t, e := d.Token()
 		if e != nil {
-			return Entry{}
+			return entries[file]
 		}
 		if v, ok := t.(xml.StartElement); ok && v.Name.Local == "game" {
 			var g Entry
 			if d.DecodeElement(&g, &v) != nil {
 				return Entry{}
 			}
-			if filepath.Clean(g.Path) == file {
-				return g
-			}
+			entries[filepath.Clean(g.Path)] = g
 		}
 	}
 }
@@ -79,14 +86,203 @@ func convert(r io.Reader, out string) bool {
 	}
 	return os.WriteFile(out+".tmp", raw, 0644) == nil && os.Rename(out+".tmp", out) == nil
 }
+
+func clean(n string) string {
+	if i := strings.IndexAny(n, "(["); i > 0 {
+		n = n[:i]
+	}
+	return strings.ToLower(strings.Join(strings.Fields(n), " "))
+}
+
+var client = http.Client{Timeout: 15 * time.Second}
+var catalogs = map[string]map[string]string{}
+
+func download(repo, kind, stem, title, out string) int {
+	base := "https://thumbnails.libretro.com/" + url.PathEscape(strings.ReplaceAll(repo, "_", " ")) + "/" + kind + "/"
+	idx := catalogs[base]
+	if idx == nil {
+		resp, e := client.Get(base)
+		if e != nil {
+			return 5
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode == 404 {
+			return 3
+		}
+		if resp.StatusCode != 200 {
+			return 5
+		}
+		idx = map[string]string{}
+		scan := bufio.NewScanner(io.LimitReader(resp.Body, 16<<20))
+		for scan.Scan() {
+			_, t, ok := strings.Cut(scan.Text(), `href="`)
+			if !ok {
+				continue
+			}
+			v, _, _ := strings.Cut(t, `"`)
+			n, e := url.PathUnescape(v)
+			if e != nil || !strings.HasSuffix(n, ".png") || strings.ContainsAny(n, "/\\") {
+				continue
+			}
+			n = strings.TrimSuffix(n, ".png")
+			idx["="+strings.ToLower(n)] = v
+			k := clean(n)
+			if idx[k] == "" || strings.HasSuffix(n, "(USA)") || strings.HasSuffix(n, "(World)") {
+				idx[k] = v
+			}
+		}
+		if scan.Err() != nil {
+			return 5
+		}
+		catalogs[base] = idx
+	}
+	for _, k := range []string{"=" + strings.ToLower(stem), "=" + strings.ToLower(title), clean(stem), clean(title)} {
+		if k == "" || idx[k] == "" {
+			continue
+		}
+		resp, e := client.Get(base + idx[k])
+		if e != nil {
+			return 5
+		}
+		ok := resp.StatusCode == 200 && convert(resp.Body, out)
+		resp.Body.Close()
+		if ok {
+			return 0
+		}
+		if resp.StatusCode != 200 {
+			return 5
+		}
+		return 6
+	}
+	return 3
+}
+
+// Decode at most 24 small Motion JPEG frames. Store RGB565 for sequential reads.
+func video(path, out string) bool {
+	f, e := os.Open(path)
+	if e != nil {
+		return false
+	}
+	defer f.Close()
+	r := bufio.NewReader(io.LimitReader(f, 8<<20))
+	w, e := os.Create(out + ".part")
+	if e != nil {
+		return false
+	}
+	defer os.Remove(out + ".part")
+	defer w.Close()
+	b := make([]byte, 240*180*2)
+	count := 0
+	for ; count < 24; count++ {
+		data, e := r.Peek(2)
+		if e != nil {
+			break
+		}
+		if data[0] != 255 || data[1] != 216 {
+			return false
+		}
+		var frame bytes.Buffer
+		for frame.Len() < 512<<10 {
+			v, e := r.ReadBytes(217)
+			if e != nil {
+				return false
+			}
+			frame.Write(v)
+			if frame.Len() > 1 && frame.Bytes()[frame.Len()-2] == 255 {
+				break
+			}
+		}
+		c, e := jpeg.DecodeConfig(bytes.NewReader(frame.Bytes()))
+		if e != nil || c.Width > 640 || c.Height > 480 {
+			return false
+		}
+		im, e := jpeg.Decode(bytes.NewReader(frame.Bytes()))
+		if e != nil {
+			return false
+		}
+		clear(b)
+		width, height := 240, 180
+		if c.Width*180 > c.Height*240 {
+			height = 240 * c.Height / c.Width
+		} else {
+			width = 180 * c.Width / c.Height
+		}
+		for y := 0; y < height; y++ {
+			for x := 0; x < width; x++ {
+				red, g, blue, _ := im.At(x*c.Width/width, y*c.Height/height).RGBA()
+				v := uint16(red>>11<<11 | g>>10<<5 | blue>>11)
+				i := ((y+(180-height)/2)*240 + x + (240-width)/2) * 2
+				b[i] = byte(v)
+				b[i+1] = byte(v >> 8)
+			}
+		}
+		if _, e = w.Write(b); e != nil {
+			return false
+		}
+	}
+	return count >= 2 && w.Close() == nil && os.Rename(out+".part", out) == nil
+}
 func main() {
 	if len(os.Args) != 3 {
 		os.Exit(2)
 	}
-	p := os.Args[2]
+	mode, p := os.Args[1], os.Args[2]
+	if mode != "batch" && mode != "import" {
+		os.Exit(one(mode, p))
+	}
+	f, e := os.Open("index.tsv")
+	if e != nil {
+		os.Exit(2)
+	}
+	defer f.Close()
+	system, _, _ := strings.Cut(p, "/")
+	scan := bufio.NewScanner(f)
+	started := mode == "import"
+	hits, tries := 0, 0
+	for scan.Scan() {
+		fields := strings.Split(scan.Text(), "\t")
+		if len(fields) < 2 || !strings.HasPrefix(fields[1], system+"/") {
+			continue
+		}
+		if fields[1] == p {
+			started = true
+		}
+		if !started {
+			continue
+		}
+		result := one(mode, fields[1])
+		if result == 8 {
+			continue
+		}
+		if result == 5 || result == 4 {
+			os.Exit(result)
+		}
+		tries++
+		if result == 0 {
+			hits++
+		}
+		os.WriteFile("media.progress", []byte(fmt.Sprintf("%d encontrados   /   %d testados", hits, tries)), 0644)
+		if mode == "batch" {
+			if tries >= 20 {
+				break
+			}
+			time.Sleep(300 * time.Millisecond)
+		}
+	}
+	if scan.Err() != nil {
+		os.Exit(6)
+	}
+	if tries == 0 {
+		os.Exit(9)
+	}
+	if hits == 0 {
+		os.Exit(3)
+	}
+}
+func one(mode, p string) int {
 	parts := strings.Split(p, "/")
 	if len(parts) != 2 || !filepath.IsLocal(p) || parts[0] == ".." || parts[1] == ".." {
-		os.Exit(2)
+		return 2
 	}
 	root := "/sdcard/Games"
 	if v := os.Getenv("ORBIT_TEST_GAMES"); v != "" {
@@ -100,23 +296,44 @@ func main() {
 	for _, c := range []byte(p) {
 		hash = hash*33 + uint32(c)
 	}
-	if os.Args[1] == "snapshot" {
+	if mode == "snapshot" {
 		dir := fmt.Sprintf("sessions/%08x", hash)
 		f, err := os.Open(filepath.Join(dir, stem+".state.auto.png"))
 		if err != nil {
-			os.Exit(3)
+			return 3
 		}
 		defer f.Close()
 		if !convert(f, filepath.Join(dir, "preview.rgb")) {
-			os.Exit(3)
+			return 3
 		}
-		return
+		return 0
 	}
-	meta := info(folder, file)
+
 	if os.MkdirAll("covers", 0755) != nil {
-		os.Exit(2)
+		return 2
 	}
 	out := fmt.Sprintf("covers/%08x.rgb", hash)
+	clip := fmt.Sprintf("covers/%08x.vid", hash)
+	if mode == "batch" {
+		if _, err := os.Stat(out); err == nil {
+			return 8
+		}
+	}
+	got := false
+	if mode == "import" || mode == "local" {
+		if _, err := os.Stat(clip); err != nil {
+			got = video(filepath.Join(folder, "videos", stem+".mjpg"), clip)
+		}
+		if mode == "import" {
+			if _, err := os.Stat(out); err == nil {
+				if got {
+					return 0
+				}
+				return 8
+			}
+		}
+	}
+	meta := info(folder, file)
 	candidates := []string{}
 	if filepath.IsLocal(meta.Image) {
 		candidates = append(candidates, meta.Image)
@@ -134,41 +351,24 @@ func main() {
 		ok := convert(f, out)
 		f.Close()
 		if ok {
-			return
+			return 0
 		}
 	}
-	if os.Args[1] != "online" {
-		os.Exit(3)
+	if got {
+		return 0
+	}
+	if mode != "online" && mode != "batch" {
+		return 3
 	}
 	repo := repos[strings.ToLower(strings.ReplaceAll(parts[0], " ", ""))]
 	if repo == "" {
-		os.Exit(4)
+		return 4
 	}
-	client := http.Client{Timeout: 9 * time.Second}
-	for _, name := range []string{stem, meta.Name} {
-		if name == "" || len(name) > 240 {
-			continue
-		}
-		name = strings.Map(func(r rune) rune {
-			if strings.ContainsRune("&*/:`<>?\u005c|", r) {
-				return '_'
-			}
-			return r
-		}, name)
-		endpoint := "https://raw.githubusercontent.com/libretro-thumbnails/" + repo + "/master/Named_Boxarts/" + url.PathEscape(name+".png")
-		resp, e := client.Get(endpoint)
-		if e != nil {
-			fmt.Fprintln(os.Stderr, e)
-			os.Exit(5)
-		}
-		ok := resp.StatusCode == 200 && convert(resp.Body, out)
-		resp.Body.Close()
-		if ok {
-			return
-		}
-		if resp.StatusCode != 404 {
-			os.Exit(6)
+	for _, kind := range []string{"Named_Boxarts", "Named_Snaps", "Named_Titles"} {
+		code := download(repo, kind, stem, meta.Name, out)
+		if code != 3 {
+			return code
 		}
 	}
-	os.Exit(3)
+	return 3
 }

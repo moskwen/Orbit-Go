@@ -1,8 +1,20 @@
-# Orbit Go 0.4 alpha · Atari GameStation Go
+# Orbit Go 0.5 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.4 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.5 still needs device validation. Do not flash firmware to try it.
+
+## Mídia no Orbit 0.5
+
+Com o cartão 0.4 original, use `python3 upgrade05.py /Volumes/atari` na pasta frontend. Para restaurar 0.4, acrescente `--restore`. A atualização preserva o RetroArch e guarda os três arquivos anteriores em backup-0.4.
+
+Selecione um jogo e abra SELECT. Em **Mídia local**, A importa um jogo, X percorre todo o sistema e Y liga ou desliga vídeos. Em **Capa online**, A busca um jogo e X tenta até 20 sem capa a partir do selecionado no índice do sistema. B cancela e mantém os itens concluídos. Selecione outro ponto para o próximo lote. O modo online consulta o [catálogo do Libretro](https://docs.libretro.com/guides/roms-playlists-thumbnails/) por HTTPS. O servidor recebe o sistema e os arquivos de imagem solicitados. A busca prioriza imagens locais, depois capa, captura e tela de título. A aproximação por título pode escolher outra região ou edição. Sem capa, jogos com retomada podem mostrar a captura da sessão.
+
+No diretório do sistema, use boxart, images ou screenshots com o nome do jogo sem extensão e PNG ou JPEG. Para vídeos próprios, use videos/Nome.mjpg junto de Nome.nes na pasta do sistema. O aparelho importa Motion JPEG bruto, até 24 quadros, 640 × 480 de entrada e 8 MiB por arquivo. A prévia é muda, 240 × 180 a 8 fps, até 2 MiB de cache por clipe. Não há download de vídeo nem leitura direta de MP4. Exemplo opcional de conversão com FFmpeg:
+
+```sh
+ffmpeg -i entrada.mp4 -t 3 -an -vf "fps=8,scale=240:180:force_original_aspect_ratio=decrease" -f mjpeg Nome.mjpg
+```
 
 ## Orbit 0.4
 
@@ -46,7 +58,7 @@ Para atualizar a biblioteca, use `python3 setup.py /Volumes/atari --index`. Para
 1. Abra Ajustes e aperte Select. Teste Y, 0 e o direcional. O perfil espera Y = 4 e 0 = 23. B volta. Ative Trackball ou Spinner individualmente e confira se aparecem movimentos. Ativar um deles reinicia apenas o menu. A navegação usa movimento vertical do mouse para trackball e horizontal ou roda para spinner.
 2. Na aba Consoles, use Y para alternar entre todos, spinner, paddle, trackball, vertical e pinball. A abre. B volta. X alterna favoritos. L/R paginam. A lista indexa arquivos diretamente dentro das pastas reconhecidas pelo script. Subpastas e formatos não listados ficam de fora.
 3. Sobre um jogo, pressione Select. Em Controle, escolha Pinball para começar com 90° e Y/0. Ajuste para 270° ou normal se necessário. As combinações são L/R, esquerda/direita, B/A, esquerda/A e seus inversos. O primeiro comando fica em Y, o segundo em 0. O perfil NES começa em esquerda/A. O mapeamento é experimental e depende do core e de seus overrides. A rotação não transforma uma mesa horizontal em mesa retrato. Saia com B e use A para jogar.
-4. No mesmo menu, Capa local procura imagens no cartão e no gamelist.xml. Capa online tenta primeiro a busca local e depois envia o nome do sistema e o título do jogo ao GitHub para procurar uma capa no projeto libretro-thumbnails. B cancela. Não envia a ROM. A busca requer rede, DNS, relógio correto e um nome correspondente. O cache usa 240 × 208 pixels por capa. Só uma capa é mostrada por vez.
+4. Veja Mídia no Orbit 0.5 para importar capas e vídeos.
 5. Em Ajustes, Abrir RetroArch usa o perfil existente do Orbit. Os jogos da biblioteca usam o script comunitário. O atualizador online de cores não foi validado. Os perfis de rotação e flippers se aplicam à rota libretro, não aos emuladores independentes.
 
 A identificação de controles usa uma lista parcial, nomes de arquivos, opcionais perfis por jogo e, para MAME, um arquivo mame.xml de -listxml na raiz do cartão, se disponível. A classificação indica candidatos. LEDs e eixos precisam de teste físico. Se a volta ao menu falhar, guarde bin/OrbitUI/ui.log e game.log. Não publique ROMs ou dados pessoais.

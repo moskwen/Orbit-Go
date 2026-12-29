@@ -167,10 +167,32 @@ static void label(int x,int y,int max,int size,int c,const char*t){
 }
 static int coverid=-2,coverTab=-1;
 static SDL_Texture*cover;
+static FILE *movie;
+static Uint32 due;
+static int batch,videoOff,playing;
+static char progress[128];
+static void updateProgress(void){
+ FILE*f=fopen("media.progress","r");
+ if(f){if(fgets(progress,sizeof progress,f))notice=progress;fclose(f);}
+}
+static void playFrame(void){
+ static unsigned short rgb[240*180];
+ if(!movie)return;
+ if(fread(rgb,sizeof rgb,1,movie)!=1){
+  rewind(movie);
+  if(fread(rgb,sizeof rgb,1,movie)!=1){fclose(movie);movie=NULL;return;}
+ }
+ SDL_Surface*v=sCreateRGBSurfaceFrom(rgb,240,180,16,480,0xf800,0x07e0,0x001f,0);
+ if(v){
+  SDL_Texture*t=sCreateTextureFromSurface(r,v);sFreeSurface(v);
+  if(t){if(cover)sDestroyTexture(cover);cover=t;playing=1;}
+ }
+ due=sGetTicks()+125;
+}
 static void showcover(int id){
  if(coverid!=id||coverTab!=tab){coverTab=tab;
   if(cover)sDestroyTexture(cover);
-  cover=NULL;coverid=id;
+  playing=0;cover=NULL;coverid=id;if(movie){fclose(movie);movie=NULL;}
   if(id>=0){
    char path[64];snprintf(path,sizeof path,"covers/%08x.rgb",key(games[id].path));
    FILE*f=NULL;
@@ -178,7 +200,16 @@ static void showcover(int id){
     char shot[80];snprintf(shot,sizeof shot,"sessions/%08x/preview.rgb",key(games[id].path));
     f=fopen(shot,"rb");
    }
-   if(!f)f=fopen(path,"rb");if(f){
+   if(!f&&!videoOff){
+    char clip[64];snprintf(clip,sizeof clip,"covers/%08x.vid",key(games[id].path));
+    movie=fopen(clip,"rb");due=sGetTicks()+800;
+   }
+   if(!f)f=fopen(path,"rb");
+   if(!f&&games[id].resume&&tab!=2){
+    char shot[80];snprintf(shot,sizeof shot,"sessions/%08x/preview.rgb",key(games[id].path));
+    f=fopen(shot,"rb");
+   }
+   if(f){
     static unsigned char pixels[240*208*3];
     size_t len=fread(pixels,1,sizeof pixels,f);
     int old=len==156*144*3;
@@ -189,7 +220,8 @@ static void showcover(int id){
    }
   }
  }
- if(cover){SDL_Rect dst={60,166,240,208};sRenderCopy(r,cover,NULL,&dst);}
+ if(movie&&!popup&&SDL_TICKS_PASSED(sGetTicks(),due))playFrame();
+ if(cover){int video=playing;SDL_Rect dst={60,video?180:166,240,video?180:208};sRenderCopy(r,cover,NULL,&dst);}
 }
 #include "studio.h"
 #include "planet.h"
@@ -209,7 +241,7 @@ static void draw(void){
  box(26,129,229,280,panel);
  planet(a);
  showcover(list()&&count?rows[pos]:-1);
- label(43,310,195,0,a,searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
+ label(43,310,195,0,a,movie?"VÍDEO   /   8 FPS":searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
  label(43,342,200,2,white,searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
  if(list()&&count)snprintf(b,sizeof b,"%s",names[games[rows[pos]].system]);else snprintf(b,sizeof b,"%d jogos  /  %d favoritos",total,nfav);label(43,383,204,0,muted,b);
  if(!count)label(288,164,460,1,muted,searching?"Nenhum resultado. B apaga.":filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
@@ -264,20 +296,25 @@ static int action(int k){
   Game*g=&games[rows[pos]];notice="";
   if(k==3||k==6){confirmReset=0;popup=0;rebuild();return 0;}
   if(k==29||k==32){choice=(choice+(k==29?9:1))%10;confirmReset=0;return 0;}
+  if(choice==3&&k==4){
+   videoOff=!videoOff;
+   if(videoOff){FILE*f=fopen("video.off","w");if(f)fclose(f);}else unlink("video.off");
+   coverid=-2;notice=videoOff?"Vídeos desligados":"Vídeos ligados";return 0;
+  }
   studioEdit(g,k);
-  if(k==1){
+  if(k==1||(k==0&&(choice==3||choice==4))){
    if(choice==0){g->control=(g->control+1)%5;if(g->control!=4){g->flip=0;}if(g->control==4){if(!g->rotate)g->rotate=1;if(!g->flip)g->flip=!strncasecmp(g->path,"nes/",4)?7:1;}}
    if(choice==1)g->rotate=(g->rotate+1)%3;
    if(choice==2){g->flip=(g->flip+1)%9;if(g->flip)g->control=4;}
    if(choice>=3&&choice<=4){
-    notice="Procurando capa…";draw();
+    batch=k==0;unlink("media.progress");notice="Procurando mídia...";draw();
     scraping=fork();
     if(scraping==0){
-     execl("/bin/sh","sh","scrape.sh",choice==3?"local":"online",g->path,(char*)NULL);
+     execl("/bin/sh","sh","scrape.sh",choice==3?(batch?"import":"local"):(batch?"batch":"online"),g->path,(char*)NULL);
      _exit(7);
     }
     if(scraping<0){scraping=0;notice="Erro ao abrir scraper";}
-    else notice="Procurando capa…   B Cancelar";
+    else notice="Procurando mídia...   B Cancelar";
    }else if(!save(3))notice="Erro ao salvar";
   }return 0;
  }
@@ -321,7 +358,7 @@ static int action(int k){
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
  setvbuf(stderr,NULL,_IONBF,0);
- fprintf(stderr,"Orbit 0.4 init\n");
+ videoOff=!access("video.off",F_OK);fprintf(stderr,"Orbit 0.5 init\n");
  netAvailable=access("../OrbitNet/net.sh",R_OK)==0;
  readTuning();
  if(load()){perror("index.tsv");return 2;}
@@ -362,6 +399,7 @@ int main(int argc,char**argv){
   if(!strcmp(argv[2],"t9")){action(19);action(21);action(14);action(17);action(19);}
  }
  fprintf(stderr,"drawing menu\n");draw();fprintf(stderr,"menu ready\n");
+ if(preview&&argc==3&&!strcmp(argv[2],"video")&&movie){due=sGetTicks();draw();}
  if(preview){
   unsigned char *pixels=malloc(W*H*3);if(sRenderReadPixels(r,NULL,SDL_PIXELFORMAT_RGB24,pixels,W*3))return 2;
   FILE*f=fopen(argv[1],"wb");if(!f)return 2;fprintf(f,"P6\n%d %d\n255\n",W,H);fwrite(pixels,3,W*H,f);fclose(f);return 0;
@@ -373,12 +411,12 @@ int main(int argc,char**argv){
    int st=0;pid_t done=waitpid(scraping,&st,WNOHANG);
    if(done!=0){
     int code=done>0&&WIFEXITED(st)?WEXITSTATUS(st):7;
-    notice=code==0?"Capa atualizada":code==3?"Capa não encontrada":code==4?"Sistema sem fonte online":code==5?"Confira a rede e o relógio":"Erro ao buscar capa";
-    scraping=0;coverid=-2;draw();
+    notice=code==9?"Nada pendente neste trecho":code==0?"Mídia atualizada":code==3?"Mídia não encontrada":code==4?"Sistema sem fonte online":code==5?"Confira a rede e o relógio":"Erro ao buscar capa";
+    if(batch&&code==0)updateProgress();scraping=0;coverid=-2;draw();
    }
   }
-  int animate=moving&&!popup&&!cover&&sGetTicks()-last<8000;
-  if(!sWaitEventTimeout(&e,scraping?80:animate?125:-1)){if(animate){frame=(frame+1)%1230;draw();}continue;}
+  int animate=!popup&&(movie||(moving&&!cover&&sGetTicks()-last<8000));
+  if(!sWaitEventTimeout(&e,scraping?300:animate?125:-1)){if(scraping&&batch){updateProgress();draw();}if(animate){frame=(frame+1)%1230;draw();}continue;}
   int k=-1;
   if(e.type==SDL_QUIT){fprintf(stderr,"SDL quit event\n");break;}
   if(diagnostic){
@@ -410,7 +448,7 @@ int main(int argc,char**argv){
   }
   if(k<0)continue;
   if(scraping>0){
-   if(k==3){kill(scraping,SIGTERM);waitpid(scraping,NULL,0);scraping=0;notice="Busca cancelada";draw();}
+   if(k==3){kill(scraping,SIGTERM);waitpid(scraping,NULL,0);scraping=0;coverid=-2;notice="Busca cancelada";draw();}
    continue;
   }
   last=sGetTicks();result=action(k);if(result)break;draw();

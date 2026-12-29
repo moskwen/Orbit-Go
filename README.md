@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.4 alpha · Native 1024×600 interface, T9, Control Studio and optional RetroArch Net**](frontend/README.md)
+[**0.5 alpha · Batch artwork, local video, native 1024×600 interface, T9, Control Studio and optional RetroArch Net**](frontend/README.md)
 
 ![Orbit Go sample library](preview.png)
 
