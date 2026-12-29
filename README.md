@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.3 alpha · T9, Control Studio and Game Switcher**](frontend/README.md) · Requires Orbit 0.1 or the 0.2 upgrade path. Version 0.2 crashed on the first handheld test. The 0.3 startup changes still need hardware validation.
+[**0.4 alpha · Native 1024×600 interface, T9, Control Studio and optional RetroArch Net**](frontend/README.md)
 
 ![Orbit Go sample library](preview.png)
 

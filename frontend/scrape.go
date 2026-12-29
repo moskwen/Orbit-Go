@@ -61,17 +61,17 @@ func convert(r io.Reader, out string) bool {
 	if e != nil {
 		return false
 	}
-	w, h := 156, 144
+	w, h := 240, 208
 	if c.Width*h > c.Height*w {
 		h = max(1, w*c.Height/c.Width)
 	} else {
 		w = max(1, h*c.Width/c.Height)
 	}
-	raw := make([]byte, 156*144*3)
+	raw := make([]byte, 240*208*3)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			r, g, b, _ := im.At(x*c.Width/w, y*c.Height/h).RGBA()
-			i := ((y+(144-h)/2)*156 + x + (156-w)/2) * 3
+			i := ((y+(208-h)/2)*240 + x + (240-w)/2) * 3
 			raw[i] = byte(r >> 8)
 			raw[i+1] = byte(g >> 8)
 			raw[i+2] = byte(b >> 8)

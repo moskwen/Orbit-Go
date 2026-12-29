@@ -13,8 +13,8 @@
 #define DECL(n) static __typeof__(&SDL_##n) s##n;
 API(DECL)
 static SDL_Renderer *r;
-static unsigned char atlas[3][228][1026];
-static const int W=800,H=468;
+static unsigned char atlas[3][228][2306];
+static const int W=1024,H=600;
 static int skin,tab,sys=-1,pos,top,count,total,systems,nfav,nrecent;
 static const int white=0xf5f7fa,muted=0xa8b8c7,bg=0x101624,panel=0x192336;
 static int accents[]={0x69efd0,0xffae73,0xc0a5ff};
@@ -25,8 +25,8 @@ static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
 static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
-static char *options[]={"Abrir RetroArch","Tema","Fundo animado","Trackball","Spinner","Sair para o Atari"};
-static int diagnostic,testing;
+static char *options[]={"RetroArch clássico","Tema","Fundo animado","Trackball","Spinner","RetroArch Net","Sair para o Atari"};
+static int diagnostic,testing,netAvailable;
 static pid_t scraping;
 static char sample[100]="Pressione um botão ou mova um controle";
 static int moving=1,ball=0,dial=0,filter=0,popup=0,choice=0,frame=0;
@@ -111,7 +111,7 @@ static int list(void){return searching||tab==1||tab==2||sys>=0||(!tab&&filter);}
 static void rebuild(void){
  count=0;
  if(searching){for(int i=0;i<total;i++)if(matches(games[i].name))rows[count++]=i;}
- else if(tab==3)count=6;
+ else if(tab==3)count=netAvailable?7:6;
  else if(tab==2){count=nrecent;memcpy(rows,recent,count*sizeof(int));}
  else if(!tab&&filter){
   for(int i=0;i<total;i++){
@@ -126,8 +126,10 @@ static void rebuild(void){
  if(pos<top)top=pos;
  if(pos>=top+6)top=pos-5;
 }
+static int sx(int x){return (x*1024+400)/800;}
+static int sy(int y){return (y*600+234)/468;}
 static void box(int x,int y,int w,int h,int c){
- SDL_Rect q={x,y,w,h};sSetRenderDrawColor(r,c>>16,c>>8,c,255);sRenderFillRect(r,&q);
+ SDL_Rect q={sx(x),sy(y),sx(x+w)-sx(x),sy(y+h)-sy(y)};sSetRenderDrawColor(r,c>>16,c>>8,c,255);sRenderFillRect(r,&q);
 }
 static unsigned codepoint(const char**p){
  const unsigned char*s=(const unsigned char*)*p;unsigned c=*s++;
@@ -137,25 +139,30 @@ static unsigned codepoint(const char**p){
  *p=(const char*)s;return c;
 }
 static void label(int x,int y,int max,int size,int c,const char*t){
- static uint32_t pixels[800*32];
- if(max>800)max=800;
- memset(pixels,0,max*32*sizeof(*pixels));
+ x=sx(x);y=sy(y);max=sx(max);
+ static uint32_t pixels[1024*48];
+ if(max>1024)max=1024;
+ memset(pixels,0,max*48*sizeof(*pixels));
  int w=0;
  while(*t&&w<max){
   unsigned n=codepoint(&t);
   if(n>255)n=n==8592?256:n==8594?257:n==8230?258:n==8217?259:'?';
   if(n<32)n='?';
   unsigned char*g=atlas[size][n-32];
-  int gw=g[0]>32?32:g[0],gh=g[1]>32?32:g[1];
-  for(int v=0;v<gh;v++)for(int u=0;u<gw&&w+u<max;u++)
-   pixels[(v+(32-gh)/2)*max+w+u]=(uint32_t)c|((uint32_t)g[2+v*32+u]<<24);
+  int gw=g[0]>48?48:g[0],gh=g[1]>48?48:g[1];
+  for(int v=0;v<gh;v++)for(int u=0;u<gw&&w+u<max;u++){
+   int at=2+v*48+u;
+   unsigned alpha=g[at];
+   if(u)alpha+=(255-alpha)*g[at-1]/440;
+   pixels[(v+(48-gh)/2)*max+w+u]=(uint32_t)c|(alpha<<24);
+  }
   w+=gw;
  }
  if(!w)return;
- SDL_Surface*surface=sCreateRGBSurfaceFrom(pixels,max,32,32,4*max,0xff0000,0xff00,255,0xff000000);
+ SDL_Surface*surface=sCreateRGBSurfaceFrom(pixels,max,48,32,4*max,0xff0000,0xff00,255,0xff000000);
  if(!surface)return;
  SDL_Texture*z=sCreateTextureFromSurface(r,surface);
- SDL_Rect dst={x,y-16,max,32};
+ SDL_Rect dst={x,y-24,max,48};
  if(z){sRenderCopy(r,z,NULL,&dst);sDestroyTexture(z);}sFreeSurface(surface);
 }
 static int coverid=-2,coverTab=-1;
@@ -172,59 +179,58 @@ static void showcover(int id){
     f=fopen(shot,"rb");
    }
    if(!f)f=fopen(path,"rb");if(f){
-    static unsigned char pixels[156*144*3];
-    if(fread(pixels,1,sizeof pixels,f)==sizeof pixels){
-     SDL_Surface*v=sCreateRGBSurfaceFrom(pixels,156,144,24,468,255,65280,16711680,0);
+    static unsigned char pixels[240*208*3];
+    size_t len=fread(pixels,1,sizeof pixels,f);
+    int old=len==156*144*3;
+    if(old||len==sizeof pixels){
+     SDL_Surface*v=sCreateRGBSurfaceFrom(pixels,old?156:240,old?144:208,24,old?468:720,255,65280,16711680,0);
      if(v){cover=sCreateTextureFromSurface(r,v);sFreeSurface(v);}
     }fclose(f);
    }
   }
  }
- if(cover){SDL_Rect dst={62,141,156,144};sRenderCopy(r,cover,NULL,&dst);}
+ if(cover){SDL_Rect dst={60,166,240,208};sRenderCopy(r,cover,NULL,&dst);}
 }
 #include "studio.h"
+#include "planet.h"
 static void draw(void){
  int a=accents[skin];char b[100];
  sSetRenderDrawColor(r,16,22,36,255);sRenderClear(r);
- label(28,33,220,2,white,"ORBIT");label(111,33,60,2,a,"GO");
- label(640,33,140,0,muted,"ORBIT   /   0.3");
+ for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
+ label(60,33,112,2,white,"ORBIT");label(145,33,60,2,a,"GO");
+ snprintf(b,sizeof b,"%d SISTEMAS     /     %d JOGOS",systems,total);
+ label(505,33,280,0,muted,b);
  box(26,62,748,1,0x334054);
  if(searching){
-  label(28,91,410,2,a,*digits?digits:"Busca T9");
-  label(422,91,356,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
+  label(28,91,234,2,a,*digits?digits:"Busca T9");
+  label(273,91,501,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
  }
- else for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,83,3,a);}
+ else for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,i==2?149:i==1?97:90,3,a);}
  box(26,129,229,280,panel);
- // Planet and rings, rasterised only when the screen changes.
- for(int i=0;i<41;i++)box(36+(i*71+frame/(1+i%3))%205,139+(i*i*13)%127,i%4?2:3,2,0x546782);
- for(int pass=0;pass<3;pass++)for(int y=-65;y<=65;y++){
-  int start=-98,last=0;
-  for(int x=-98;x<=99;x++){
-  int color=0;
-  int h=4*y+x,k=x*x+h*h;
-  if(pass==1){if(x*x+y*y<46*46)color=x-y>24?0x354961:a;}
-  else if(k>79*79&&k<88*88&&((h<0)==(pass==0)))color=pass?white:0x7d91ac;
-  if(color!=last){if(last)box(140+start,211+y,x-start,1,last);start=x;last=color;}
-  }
- }
+ planet(a);
  showcover(list()&&count?rows[pos]:-1);
- label(43,296,195,0,a,searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
- label(43,329,200,2,white,searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
+ label(43,310,195,0,a,searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
+ label(43,342,200,2,white,searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
  if(list()&&count)snprintf(b,sizeof b,"%s",names[games[rows[pos]].system]);else snprintf(b,sizeof b,"%d jogos  /  %d favoritos",total,nfav);label(43,383,204,0,muted,b);
  if(!count)label(288,164,460,1,muted,searching?"Nenhum resultado. B apaga.":filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
  for(int i=top;i<count&&i<top+6;i++){
   int y=129+(i-top)*47,fg=i==pos?bg:white;
-  if(i==pos)box(273,y,492,43,a);
+  if(i==pos){
+   box(273,y+2,492,39,a);box(275,y,488,43,a);box(274,y+1,490,41,a);
+   box(281,y+12,3,19,bg);
+  }else box(286,y+44,467,1,0x233046);
   int id=list()?rows[i]:0;
-  const char*t=tab==3?options[i]:list()?games[id].name:names[i];
-  label(286,y+21,357,1,fg,t);
+  const char*t=tab==3?options[!netAvailable&&i==5?6:i]:list()?games[id].name:names[i];
+  label(295,y+21,384,1,fg,t);
   b[0]=0;
   if(tab==2){char path[600];snprintf(b,sizeof b,"%s",games[id].resume&&checkpoint(&games[id],path,sizeof path)?"SALVO":"ABRIR");}
+  else if(tab==3&&netAvailable&&i==5)snprintf(b,sizeof b,"ONLINE");
   else if(tab==3&&i==1)snprintf(b,sizeof b,"%s",themes[skin]);
   else if(tab==3&&i>=2&&i<=4)snprintf(b,sizeof b,"%s",yesno(i==2?moving:i==3?ball:dial));
   else if(tab==0&&sys<0&&!filter)snprintf(b,sizeof b,"%d",sizes[i]);
   else if(list()&&games[id].fav)snprintf(b,sizeof b,"FAV");
-  if(*b)label(693,y+21,70,0,i==pos?bg:a,b);
+  if(*b)label(688,y+21,75,0,i==pos?bg:a,b);
+  if(tab==0&&!list()&&i==pos){for(int k=0;k<5;k++){box(746+k,y+17+k,2,2,bg);box(746+k,y+25-k,2,2,bg);}}
  }
  if(count>6){box(772,129,3,278,panel);box(772,129+pos*252/(count-1),3,26,a);}
  box(26,425,748,1,0x334054);
@@ -289,7 +295,7 @@ static int action(int k){
   if(k==2||k==5){pos+=k==2?-6:6;if(pos<0)pos=0;if(pos>=count)pos=count-1;}
   if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;if(!save(0))return 2;}
   if(k==1){
-   if(tab==3){if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%3;if(pos==2)moving=!moving;if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:1;}}
+   if(tab==3){if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%3;if(pos==2)moving=!moving;if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:pos==5&&netAvailable?45:1;}}
    else if(sys<0&&!tab&&!filter&&!searching){sys=pos;pos=top=0;}
    else{
     int id=rows[pos],j=0;while(j<nrecent&&recent[j]!=id)j++;
@@ -315,7 +321,8 @@ static int action(int k){
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
  setvbuf(stderr,NULL,_IONBF,0);
- fprintf(stderr,"Orbit 0.3 init\n");
+ fprintf(stderr,"Orbit 0.4 init\n");
+ netAvailable=access("../OrbitNet/net.sh",R_OK)==0;
  readTuning();
  if(load()){perror("index.tsv");return 2;}
  fprintf(stderr,"index: %d games, %d systems\n",total,systems);

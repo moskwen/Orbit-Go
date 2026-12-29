@@ -1,8 +1,20 @@
-# Orbit Go 0.3 alpha · Atari GameStation Go
+# Orbit Go 0.4 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. It still needs a hardware test. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.4 still needs device validation. Do not flash firmware to try it.
+
+## Orbit 0.4
+
+A interface desenha em 1024 × 600 com fontes pré-renderizadas e um planeta em textura reutilizável. Em um cartão com Orbit 0.3 original, execute `python3 upgrade04.py /Volumes/atari` nesta pasta. Para voltar à interface anterior, acrescente `--restore`. Esse programa só atualiza a interface.
+
+### RetroArch Net opcional
+
+Ajustes mostra RetroArch Net quando existe bin/OrbitNet/net.sh. A biblioteca continua no clássico. A integração experimental requer uma compilação própria do [RetroArch 1.22.2](https://github.com/libretro/RetroArch/tree/v1.22.2) ARMv7 hard-float PIE com KMS, GLES2, XMB, rede, SSL, certificados atuais, verificação TLS obrigatória e atualizador online. O pacote público não inclui RetroArch nem cores.
+
+Em bin/OrbitNet, o script net.sh espera retroarch-net, recursos e cores locais e config/net.cfg gerado por net/settings.py com profile(texto_da_configuração_XMB). Crie diretórios separados para saves e estados. Com Wi-Fi e data corretos, abra Online Updater → Core Downloader. O [catálogo comunitário ARMv7](https://github.com/zoltanvb/retroarch-cross-compile) distribui código executável de terceiros. Nem todo core é compatível. O teste no Mac verificou o índice e um arquivo via HTTPS. O teste no portátil continua pendente. Consulte last.log se falhar.
+
+Referências do aparelho em [firmware comunitário](https://sites.google.com/view/agsg-community-firmware/firmware) e [AtariAge](https://forums.atariage.com/topic/390529-gamestation-go-sd-card-25-beta-release-notes/).
 
 ## Atualizar a versão 0.2
 
@@ -13,7 +25,7 @@ Na pasta frontend, execute `python3 upgrade.py /Volumes/atari` em uma instalaç�
 - **T9**. Digite 62746 na biblioteca para procurar Mario. B apaga um dígito e X limpa. Os números também podem representar dígitos do título.
 - **Control Studio**. Select sobre um jogo abre o painel. Mouse escolhe o índice do dispositivo para o perfil de jogo. Passo e inversão são globais e afetam a navegação por movimento no menu. X e depois A na última linha limpa o perfil sem apagar estados.
 - **Game Switcher**. Start abre os últimos 30 jogos. Ative Retomada no Control Studio antes de iniciar um título compatível e use Quit RetroArch para retornar. O menu é encerrado durante a emulação. Quando o core gera um estado automático e uma miniatura, a imagem aparece na lista. Estados do Orbit ficam em bin/OrbitUI/sessions, separados por jogo. Saves de bateria continuam sendo os do próprio emulador. Evite alternar versões de cores com estados ativos. A retomada é experimental e fica desligada por padrão. MAME e binários independentes apenas reabrem o jogo.
-- A busca local usa o índice existente. O menu não carrega o catálogo de imagens inteiro. O teste local no Mac com SDL dummy e 4.767 entradas registrou aproximadamente 25 MiB de pico residente ao renderizar uma busca. Esse valor não mede o consumo real no console.
+- A busca local usa o índice existente. O menu não carrega o catálogo de imagens inteiro. O teste local no Mac com SDL dummy e 4.767 entradas registrou aproximadamente 28 MiB de pico residente ao renderizar uma busca. Esse valor não mede o consumo real no console.
 
 ![Control Studio](studio.png)
 
@@ -34,7 +46,7 @@ Para atualizar a biblioteca, use `python3 setup.py /Volumes/atari --index`. Para
 1. Abra Ajustes e aperte Select. Teste Y, 0 e o direcional. O perfil espera Y = 4 e 0 = 23. B volta. Ative Trackball ou Spinner individualmente e confira se aparecem movimentos. Ativar um deles reinicia apenas o menu. A navegação usa movimento vertical do mouse para trackball e horizontal ou roda para spinner.
 2. Na aba Consoles, use Y para alternar entre todos, spinner, paddle, trackball, vertical e pinball. A abre. B volta. X alterna favoritos. L/R paginam. A lista indexa arquivos diretamente dentro das pastas reconhecidas pelo script. Subpastas e formatos não listados ficam de fora.
 3. Sobre um jogo, pressione Select. Em Controle, escolha Pinball para começar com 90° e Y/0. Ajuste para 270° ou normal se necessário. As combinações são L/R, esquerda/direita, B/A, esquerda/A e seus inversos. O primeiro comando fica em Y, o segundo em 0. O perfil NES começa em esquerda/A. O mapeamento é experimental e depende do core e de seus overrides. A rotação não transforma uma mesa horizontal em mesa retrato. Saia com B e use A para jogar.
-4. No mesmo menu, Capa local procura imagens no cartão e no gamelist.xml. Capa online tenta primeiro a busca local e depois envia o nome do sistema e o título do jogo ao GitHub para procurar uma capa no projeto libretro-thumbnails. B cancela. Não envia a ROM. A busca requer rede, DNS, relógio correto e um nome correspondente. O cache usa 156 × 144 pixels por capa. Só uma capa é mostrada por vez.
+4. No mesmo menu, Capa local procura imagens no cartão e no gamelist.xml. Capa online tenta primeiro a busca local e depois envia o nome do sistema e o título do jogo ao GitHub para procurar uma capa no projeto libretro-thumbnails. B cancela. Não envia a ROM. A busca requer rede, DNS, relógio correto e um nome correspondente. O cache usa 240 × 208 pixels por capa. Só uma capa é mostrada por vez.
 5. Em Ajustes, Abrir RetroArch usa o perfil existente do Orbit. Os jogos da biblioteca usam o script comunitário. O atualizador online de cores não foi validado. Os perfis de rotação e flippers se aplicam à rota libretro, não aos emuladores independentes.
 
 A identificação de controles usa uma lista parcial, nomes de arquivos, opcionais perfis por jogo e, para MAME, um arquivo mame.xml de -listxml na raiz do cartão, se disponível. A classificação indica candidatos. LEDs e eixos precisam de teste físico. Se a volta ao menu falhar, guarde bin/OrbitUI/ui.log e game.log. Não publique ROMs ou dados pessoais.

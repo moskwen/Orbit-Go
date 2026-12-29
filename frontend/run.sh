@@ -3,7 +3,7 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.3 startup"
+echo "Orbit 0.4 startup"
 if [ ! -s retroarch-features.txt ]; then "$2" --features > retroarch-features.txt 2>&1; fi
 cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
 /tmp/orbit-ui --probe || { echo "probe failed"; exit 1; }
@@ -38,6 +38,7 @@ while :; do
             fi
             ;;
         44) continue ;;
+        45) sh /sdcard/bin/OrbitNet/net.sh "$1" orbit ;;
         43) "$2" --menu -c /sdcard/bin/Orbit/RetroArch.cfg --appendconfig "$1" >retroarch.log 2>&1 ;;
         *) break ;;
     esac

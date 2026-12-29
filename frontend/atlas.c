@@ -12,7 +12,7 @@ int main(void){
  SDL_Surface*(*glyph)(void*,Uint16,SDL_Color)=dlsym(t,"TTF_RenderGlyph_Blended");
  void(*drop)(SDL_Surface*)=dlsym(h,"SDL_FreeSurface");
  if(init())return 2;
- int sizes[]={15,21,25},special[]={8592,8594,8230,8217};
+ int sizes[]={19,27,32},special[]={8592,8594,8230,8217};
  FILE*f=fopen("orbit.atlas","wb");if(!f)return 3;
  for(int i=0;i<3;i++){
   void*font=openfont("SpaceGrotesk.ttf",sizes[i]);if(!font)return 4;
@@ -20,10 +20,10 @@ int main(void){
    int c=n<256?n:special[n-256];if(c>=127&&c<160)c='?';
    SDL_Surface*s=glyph(font,c,(SDL_Color){255,255,255,255});
    if(!s)s=glyph(font,'?',(SDL_Color){255,255,255,255});
-   unsigned char a[1026]={0};a[0]=s->w>32?32:s->w;a[1]=s->h>32?32:s->h;
+   unsigned char a[2306]={0};a[0]=s->w>48?48:s->w;a[1]=s->h>48?48:s->h;
    for(int y=0;y<a[1];y++)for(int x=0;x<a[0];x++){
     uint32_t px=((uint32_t*)((char*)s->pixels+y*s->pitch))[x];
-    a[2+y*32+x]=(px&s->format->Amask)>>s->format->Ashift;
+    a[2+y*48+x]=(px&s->format->Amask)>>s->format->Ashift;
    }
    fwrite(a,1,sizeof a,f);drop(s);
   }
