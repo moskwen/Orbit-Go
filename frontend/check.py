@@ -1,0 +1,38 @@
+"""Run with python3 check.py /path/to/native/orbit. No real SD card required."""
+import subprocess as sp
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from controls import tags
+exe=Path(sys.argv[1]).resolve()
+src=Path(__file__).resolve().parent
+with TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    samples=[('MAME','tempest'),('MAME','centiped'),('MAME','raiden'),('NES','Arkanoid (USA)'),('NES','Pinball (Japan, USA)')]
+    lines=[f'{s}\t{s}/{t}.zip\t{t}\t{tags(s.lower(),t,{})}\n' for s,t in samples]
+    (root/'index.tsv').write_text(''.join(lines))
+    def run(keys,expected,exitcode=0):
+        p=sp.run([exe,'--test',keys],cwd=root,text=True,capture_output=True)
+        assert (p.returncode,p.stdout.strip())==(exitcode,expected),(keys,p)
+    for i,n in enumerate([1,1,1,3,1,2],1):run('y'*i,f'0 0 {n} 0')
+    run('ay','0 0 1 0')
+    run('yyyyysaaaaba','NES/Pinball (Japan, USA).zip',42)
+    assert (root/'launch').read_text().strip()=='1 7 4 16'
+    run('sdaba','NES/Pinball (Japan, USA).zip',42)
+    assert (root/'launch').read_text().strip()=='2 7 4 16'
+    sh=(src/'profile.sh').read_text().replace('/sdcard/bin/OrbitUI/launch','launch').replace('/tmp/orbit-extra.cfg','extra.cfg').replace('/mnt/sdcard/bin/gsgparm','echo')
+    for rotate,expected in [(1,1),(2,3)]:
+        for flip,pair in enumerate(['l r','left right','b a','r l','right left','a b','left a','a left'],1):
+            (root/'launch').write_text(f'{rotate} {flip} 4 16\n')
+            output=sp.check_output(['sh','-c','GAME_LIB=fceumm_libretro.so\nAPPEND_CFG=base.cfg\n'+sh+'\necho "$APPEND_CFG"'],cwd=root,text=True)
+            assert 'Y,0,A,B,dpad' in output and 'base.cfg|extra.cfg' in output
+            cfg=dict(s.split(' = ') for s in (root/'extra.cfg').read_text().splitlines())
+            assert cfg['video_rotation']==f'"{expected}"'
+            for btn,value in zip(pair.split(),[4,23]):assert cfg['input_player1_'+btn+'_btn']==f'"{value}"'
+    (root/'state').unlink()
+    (root/'index.tsv').write_text(''.join(f'NES\tNES/Game{i}.zip\tGame{i}\t0\n' for i in range(50000)))
+    run('au','0 49999 50000 0')
+    run('auxa','NES/Game49999.zip',42)
+    run('r','1 0 1 1')
+    run('rr','2 0 1 1')
+    print('OK: filters, saved Pinball profile, 16 rotation/button pairs, 50k entries, favorites and recent games')

@@ -1,4 +1,10 @@
-# Orbit Go · 0.1 experimental
+# Orbit Go · Atari GameStation Go
+
+[**0.2 alpha · Native launcher, controls and installation**](frontend/README.md) · Requires Orbit 0.1. Untested on physical hardware.
+
+![Orbit Go sample library](preview.png)
+
+## Orbit Go · 0.1 experimental
 
 Atalhos para o menu RGUI do RetroArch 1.22.2 no Atari GameStation Go com firmware comunitário e AGSG CCF FE. Ainda não validado no console.
 
@@ -18,6 +24,6 @@ Faça backup do cartão. Na pasta do projeto, execute `python3 install.py /Volum
 
 Para restaurar, execute `python3 install.py /Volumes/atari --restore` e guarde seus perfis antes de remover as duas pastas Orbit. Se o script mudou após a instalação, compare as versões antes de restaurar manualmente. Ejete o cartão pelo sistema antes de retirar.
 
-O projeto não inclui firmware, jogos, configurações pessoais ou executáveis. Testes locais cobriram roteamento simulado, sintaxe, instalação e restauração. Ainda faltam testes de controles, HDMI, memória, troca de core e retorno ao menu no hardware.
+A instalação base não inclui firmware, jogos ou configurações pessoais. Testes locais cobriram roteamento simulado, sintaxe, instalação e restauração. Ainda faltam testes de controles, HDMI, memória, troca de core e retorno ao menu no hardware.
 
 [Teste opcional de inicialização e recuperação](BOOT.md)

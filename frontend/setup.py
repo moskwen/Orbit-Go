@@ -1,4 +1,5 @@
 """Install on Orbit 0.1 cards, rebuild index or restore the previous script."""
+from controls import tags,mame
 import sys, os, re, subprocess
 from pathlib import Path
 src=Path(__file__).resolve().parent
@@ -38,6 +39,7 @@ for p in (base/'RetroArch.cfg',sd/'retroarch/assets/font.ttf',sd/'bin/AGSG_CCF_F
     if not p.is_file() or not p.stat().st_size: sys.exit(str(p))
 systems=set(re.findall(r'/sdcard/games/([^/*]+)/\*\)',original.decode()))
 extensions=set('zip 7z a26 a52 a78 atr xex lnx nes fds sfc smc gb gbc gba md gen sms gg 32x pce ngp ngc ws wsc col int vec rom z64 adf d64 t64 prg tap z80 chd cue m3u pbp iso wad'.split())
+db=mame(sd/'mame.xml')
 lines=[]
 for folder in sorted((sd/'Games').iterdir(),key=lambda x:x.name.casefold()):
     key=folder.name.lower().replace(' ','')
@@ -46,7 +48,7 @@ for folder in sorted((sd/'Games').iterdir(),key=lambda x:x.name.casefold()):
         if game.name.startswith('.') or game.suffix[1:].lower() not in extensions or game.is_symlink() or not game.is_file(): continue
         path=folder.name+'/'+game.name
         if any(ord(c)<32 for c in path):continue
-        lines.append(f'{folder.name}\t{path}\t{game.stem}\n')
+        lines.append(f'{folder.name}\t{path}\t{game.stem}\t{tags(key,game.stem,db)}\n')
 index=''.join(lines).encode()
 if len(lines)>50000 or len(index)>12*1024*1024: sys.exit('Index exceeds budget')
 print(len(lines),'games')
@@ -61,7 +63,14 @@ hook=b'''if [ "$4" = "/sdcard/Games/Orbit/OrbitGo.zip" ]; then
 fi
 '''
 patched=original.replace(b'# Orbit Go 0.1',hook+b'# Orbit Go 0.1')
+marker=b'#Change the button LEDs'
+if patched.count(marker)!=1:sys.exit('Unsupported control hook')
+patched=patched.replace(marker,b'if [ "$ORBIT_PROFILE" = "yes" ]; then . /sdcard/bin/OrbitUI/profile.sh; fi\n'+marker)
+extras=['scrape.sh','SpaceGrotesk.ttf','OFL.txt','profile.sh','scrape-armhf','cacert.pem']
+for name in extras:
+    if not (src/name).is_file():sys.exit('Missing '+name)
 ui.mkdir()
+for name in extras:write(ui/name,(src/name).read_bytes())
 write(before,original)
 write(after,patched)
 write(ui/'orbit-armhf',binary)
