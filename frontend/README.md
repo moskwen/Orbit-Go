@@ -8,7 +8,7 @@ This is a hardware test build for the GameStation Go with the community SD layou
 
 ### Home no RetroArch Net
 
-Na pasta frontend, use `python3 home_fix.py /Volumes/atari` para atualizar uma instalação 0.10. O botão Home (SDL 28) solicita saída com um toque. MENU (13) permanece separado. O Orbit volta quando o jogo foi aberto pela biblioteca. A opção de confirmação dupla do Net fica desativada. O perfil clássico e emuladores independentes não são alterados. Para desfazer, acrescente `--restore` enquanto os dois arquivos permanecerem iguais aos instalados. Referência de botões no [launcher comunitário](https://github.com/kefren68/AGSG_CCF_FE).
+Na pasta frontend, use `python3 home_fix.py /Volumes/atari` para atualizar uma instalação 0.10. O botão Home (SDL 28) solicita confirmação no primeiro toque e sai no segundo. MENU (13) permanece separado. O Orbit volta quando o jogo foi aberto pela biblioteca. A confirmação dupla segue o perfil clássico. O perfil clássico e emuladores independentes não são alterados. Para desfazer, acrescente `--restore` enquanto os dois arquivos permanecerem iguais aos instalados. Referência de botões no [launcher comunitário](https://github.com/kefren68/AGSG_CCF_FE).
 
 Para atualizar um cartão 0.9 original, execute `python3 upgrade10.py /Volumes/atari` nesta pasta. Para restaurar os quatro arquivos da versão anterior, use o mesmo comando com `--restore`. Fontes e dados locais permanecem no cartão. Os scripts antigos são históricos e não instalam todos os recursos da 0.10.
 

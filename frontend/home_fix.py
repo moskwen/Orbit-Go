@@ -5,7 +5,7 @@ sd=Path(sys.argv[1]).resolve()
 ui=sd/'bin/OrbitUI'
 profile=ui/'profile.sh'
 config=sd/'bin/OrbitNet/config/net.cfg'
-backup=ui/'backup-before-home'
+backup=ui/'backup-before-double-home'
 targets=[profile,config]
 def digest(b):return hashlib.sha256(b).hexdigest()
 def write(p,b):
@@ -23,9 +23,9 @@ if '--restore' in sys.argv:
     if (backup/'before.sha256').read_text().split()!=list(map(digest,new)):sys.exit('Backup changed')
 else:
     fixed=Path(__file__).with_name('profile.sh').read_bytes()
-    if old[0]!=fixed and digest(old[0])!='a36df01e0c5b0640cca873c2f352c585b9b95a44245dad82f87b9f7a65557835':sys.exit('Unexpected Orbit profile')
+    if old[0]!=fixed and digest(old[0])!='03fb945122bfb4c5942e738acd48c25a56ed461b27a6edc1e25400ccf30fa931' and digest(old[0])!='a36df01e0c5b0640cca873c2f352c585b9b95a44245dad82f87b9f7a65557835':sys.exit('Unexpected Orbit profile')
     if not old[1] or not (sd/'bin/OrbitNet/retroarch-net').is_file():sys.exit('Missing Net installation')
-    keys={b'input_exit_emulator_btn':b'28',b'quit_press_twice':b'false'}
+    keys={b'input_exit_emulator_btn':b'28',b'quit_press_twice':b'true'}
     lines=[l for l in old[1].splitlines() if l.partition(b'=')[0].strip() not in keys]
     new=[fixed,b'\n'.join(lines+[k+b' = "'+v+b'"' for k,v in keys.items()])+b'\n']
     if new==old:sys.exit(0)

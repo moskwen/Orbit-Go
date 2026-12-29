@@ -81,7 +81,7 @@ case "$GAME_LIB" in
            [ -s "$orbit_net/retroarch-net" ] &&
            cp "$orbit_net/retroarch-net" /tmp/orbit-net-game && chmod +x /tmp/orbit-net-game; then
             # Only the Net build reads the built-in pad using SDL numbering.
-            printf '%s\n' 'input_exit_emulator_btn = "28"' 'quit_press_twice = "false"' >> "$orbit_extra"
+            printf '%s\n' 'input_exit_emulator_btn = "28"' 'quit_press_twice = "true"' >> "$orbit_extra"
             RETRO_BINARY=orbit_net_game
         else
             echo "Orbit engine=Classic core=$GAME_LIB" >&2

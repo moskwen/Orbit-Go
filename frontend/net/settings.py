@@ -5,7 +5,7 @@ URL='https://zoltanvb.github.io/armv7-hf-neon/'
 def profile(text):
     text=text.replace('/mnt/sdcard/retroarch/',ROOT+'/').replace('/sdcard/retroarch/',ROOT+'/')
     opts=dict(core_updater_buildbot_cores_url=URL,core_updater_buildbot_assets_url='https://buildbot.libretro.com/assets/',
-        input_exit_emulator_btn='28',quit_press_twice='false',
+        input_exit_emulator_btn='28',quit_press_twice='true',
         menu_driver='xmb',libretro_directory=ROOT+'/cores',libretro_info_path=ROOT+'/info',
         core_assets_directory=ROOT+'/downloads',assets_directory=ROOT+'/assets',
         rgui_config_directory=ROOT+'/config',core_options_path=ROOT+'/config/orbit-options.cfg',
