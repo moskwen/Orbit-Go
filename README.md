@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.6 alpha · Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
+[**0.7 alpha · Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
 
 ![Neon grid with sample data](frontend/tron.png)
 

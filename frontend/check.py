@@ -61,3 +61,10 @@ with TemporaryDirectory() as tmp:
     run('ldaaaa','3 1 9 0')
     assert (root/'state').read_text().split()[0]=='4'
     print('OK: Arcade Explorer, LED Studio, themes')
+
+    (root/'state').unlink(missing_ok=True)
+    (root/'index.tsv').write_text(''.join(f'NES\tNES/Game{i}.zip\tGame{i}\t0\n' for i in range(22)))
+    run('a>','0 10 22 0')
+    run('a><','0 0 22 0')
+    run('a<','0 12 22 0')
+    print('OK: L/R page navigation')

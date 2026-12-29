@@ -1,10 +1,18 @@
-# Orbit Go 0.6 alpha · Atari GameStation Go
+# Orbit Go 0.7 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.6 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.7 still needs device validation. Do not flash firmware to try it.
 
-## Orbit 0.6
+## Orbit 0.7
+
+A biblioteca mostra os jogos à esquerda e procura os arquivos locais boxart/Nome.png e videos/Nome.mp4 à direita. Após 900 ms a capa diminui e o vídeo toca sem áudio por até 144 quadros. O teste de renderização no Mac usa um decodificador local de teste. No Atari o programa preview-armhf usa as bibliotecas FFmpeg 4 do aparelho. Compile preview.c com um compilador ARM hard-float e -fPIE -pie -lavformat -lavcodec -lavutil -lswscale. A interface usa SDL2_image da pasta bin/AGSG_CCF_FE/libs. Os arquivos de mídia não são distribuídos.
+
+L/R pula cinco sistemas ou dez jogos em listas longas. Em listas curtas alterna seções. Na tela inicial X abre T9 e SELECT abre Ajustes. A barra mostra traços quando o aparelho não informa um valor. Se o relógio iniciar em 1970, o script tenta uma sincronização com pool.ntp.org usando ntpd e timeout quando disponíveis.
+
+O adaptador experimental net/orbit_pad.h depende de integração no driver udev_joypad.c do RetroArch 1.22.2. Inclua após udev_pads, chame orbitStart após enumerar os controles, orbitPoll no fim de cada leitura e orbitStop ao encerrar. Considere a porta zero conectada quando orbitStick estiver ativo. O perfil Net usa B/A/Y/X = 1/3/0/4, L/R = 2/5, cima/esquerda/direita/baixo = 29/30/31/32, select/start = 6/7 e menu = 13. Não é uma alteração do RetroArch clássico. Consulte o [launcher comunitário](https://github.com/kefren68/AGSG_CCF_FE) e o [guia de boot](https://forums.atariage.com/topic/389461-manual-firmware-patching-guide-atari-gamestation-go/).
+
+## Atualização
 
 Com a versão original 0.4, rode `python3 upgrade05.py /Volumes/atari`. Com a versão 0.5, use `python3 upgrade06.py /Volumes/atari`. Ambos instalam o código atual. Para desfazer, use o mesmo comando com `--restore`. O [boot automático opcional](../BOOT.md) é separado.
 
@@ -22,7 +30,7 @@ Com a versão original 0.4, rode `python3 upgrade05.py /Volumes/atari`. Com a ve
 
 Selecione um jogo e abra SELECT. Em **Mídia local**, A importa um jogo, X percorre todo o sistema e Y liga ou desliga vídeos. Em **Capa online**, A busca um jogo e X tenta até 20 sem capa a partir do selecionado no índice do sistema. B cancela e mantém os itens concluídos. Selecione outro ponto para o próximo lote. O modo online consulta o [catálogo do Libretro](https://docs.libretro.com/guides/roms-playlists-thumbnails/) por HTTPS. O servidor recebe o sistema e os arquivos de imagem solicitados. A busca prioriza imagens locais, depois capa, captura e tela de título. A aproximação por título pode escolher outra região ou edição. Sem capa, jogos com retomada podem mostrar a captura da sessão.
 
-No diretório do sistema, use boxart, images ou screenshots com o nome do jogo sem extensão e PNG ou JPEG. Para vídeos próprios, use videos/Nome.mjpg junto de Nome.nes na pasta do sistema. O aparelho importa Motion JPEG bruto, até 24 quadros, 640 × 480 de entrada e 8 MiB por arquivo. A prévia é muda, 240 × 180 a 8 fps, até 2 MiB de cache por clipe. Não há download de vídeo nem leitura direta de MP4. Exemplo opcional de conversão com FFmpeg:
+No diretório do sistema, use boxart, images ou screenshots com o nome do jogo sem extensão e PNG ou JPEG. Para vídeos próprios, use videos/Nome.mjpg junto de Nome.nes na pasta do sistema. O aparelho importa Motion JPEG bruto, até 24 quadros, 640 × 480 de entrada e 8 MiB por arquivo. A prévia é muda, 240 × 180 a 8 fps, até 2 MiB de cache por clipe. Não há download de vídeo. MP4 tem prioridade sobre MJPEG. Exemplo opcional de conversão com FFmpeg:
 
 ```sh
 ffmpeg -i entrada.mp4 -t 3 -an -vf "fps=8,scale=240:180:force_original_aspect_ratio=decrease" -f mjpeg Nome.mjpg

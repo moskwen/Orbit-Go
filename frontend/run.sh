@@ -3,9 +3,20 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.6 startup"
+echo "Orbit 0.7 startup"
+date
+if [ -r /etc/init.d/S50ui ]; then
+    for item in .useLauncher launcher.sh AGSG_CCF_FE; do
+        grep -qF "$item" /etc/init.d/S50ui && echo "Startup reference: $item"
+    done
+fi
+# Some boards start in 1970. Let BusyBox sync once if networking is ready.
+if [ "$(date +%Y)" -lt 2020 ] && command -v ntpd >/dev/null && command -v timeout >/dev/null; then
+    (cd /tmp && timeout 18 ntpd -n -q -p pool.ntp.org) >/dev/null 2>&1 &
+fi
 rm -f /tmp/orbit-scrape
 if [ ! -s retroarch-features.txt ]; then "$2" --features > retroarch-features.txt 2>&1; fi
+cp preview-armhf /tmp/orbit-preview && chmod +x /tmp/orbit-preview
 cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
 /tmp/orbit-ui --probe || { echo "probe failed"; exit 1; }
 killall -9 game game_720p 2>/dev/null
@@ -27,7 +38,7 @@ while :; do
     esac
     /mnt/sdcard/bin/gsgparm -0 all -1 "$leds" -k "$mode"
     rm -f /tmp/orbit-choice
-    /tmp/orbit-ui
+    LD_LIBRARY_PATH="/sdcard/bin/AGSG_CCF_FE/libs:$LD_LIBRARY_PATH" /tmp/orbit-ui
     status=$?
     echo "UI exit=$status"
     if [ "$status" = 139 ] || [ "$status" = 2 ]; then
@@ -56,5 +67,5 @@ while :; do
         *) break ;;
     esac
 done
-rm -f /tmp/orbit-choice /tmp/orbit-ui /tmp/orbit-scrape /tmp/orbit-extra.cfg
+rm -f /tmp/orbit-choice /tmp/orbit-ui /tmp/orbit-preview /tmp/orbit-scrape /tmp/orbit-extra.cfg
 /usr/bin/uiswitch.sh

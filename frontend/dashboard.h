@@ -1,6 +1,6 @@
 // Dashboard reads only local telemetry. Missing sensors stay unknown.
 #include <time.h>
-static int page,cursor,led,light,fetchInfo;
+static int page,cursor,led,fetchInfo;
 static char details[6][512];
 static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
 static const char*media[]={"Importar este jogo","Importar sistema","Buscar capa online","Buscar até 20 capas","Vídeos locais","Atualizar ficha"};
@@ -17,10 +17,10 @@ static void statusBar(int a){
   if(power<0)power=sensor("/sys/class/power_supply/axp20x-battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/BAT0/capacity");
   int wifi=sensor("/sys/class/net/wlan0/carrier");
-  char bat[20]="--",clock[16]="--:--";
+  char bat[20]="--",clock[16]="SEM HORA";
   if(power>=0&&power<=100)snprintf(bat,sizeof bat,"%d%%",power);
   time_t now=time(NULL);struct tm*t=localtime(&now);
-  if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);
+  if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);else strcpy(clock,"--:--");
   snprintf(msg,sizeof msg,"WI-FI  %s     BAT  %s     %s",wifi==1?"ON":wifi==0?"OFF":"--",bat,clock);
  }
  label(502,33,276,0,a,msg);
