@@ -1,0 +1,96 @@
+// Dashboard reads only local telemetry. Missing sensors stay unknown.
+#include <time.h>
+static int page,cursor,led,light,fetchInfo;
+static char details[6][512];
+static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
+static const char*media[]={"Importar este jogo","Importar sistema","Buscar capa online","Buscar até 20 capas","Vídeos locais","Atualizar ficha"};
+static const char*heading[]={"","Arcade Explorer","LED Studio","RetroAchievements","Game Info","Media Center"};
+static int sensor(const char*path){
+ FILE*f=fopen(path,"r");int n=-1;
+ if(f){if(fscanf(f,"%d",&n)!=1)n=-1;fclose(f);}return n;
+}
+static void statusBar(int a){
+ static char msg[128];static Uint32 next;
+ if(!next||SDL_TICKS_PASSED(sGetTicks(),next)){
+  next=sGetTicks()+10000;
+  int power=sensor("/sys/class/power_supply/battery/capacity");
+  if(power<0)power=sensor("/sys/class/power_supply/axp20x-battery/capacity");
+  if(power<0)power=sensor("/sys/class/power_supply/BAT0/capacity");
+  int wifi=sensor("/sys/class/net/wlan0/carrier");
+  char bat[20]="--",clock[16]="--:--";
+  if(power>=0&&power<=100)snprintf(bat,sizeof bat,"%d%%",power);
+  time_t now=time(NULL);struct tm*t=localtime(&now);
+  if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);
+  snprintf(msg,sizeof msg,"WI-FI  %s     BAT  %s     %s",wifi==1?"ON":wifi==0?"OFF":"--",bat,clock);
+ }
+ label(502,33,276,0,a,msg);
+}
+static int maskOf(Game g){
+ return g.flags|(g.rotate?8:0)|(g.flip?16:0)|(g.control==4?16:g.control?1<<(g.control-1):0);
+}
+static void readInfo(Game*g){
+ char path[80];snprintf(path,sizeof path,"covers/%08x.info",key(g->path));
+ memset(details,0,sizeof details);
+ FILE*f=fopen(path,"r");if(!f)return;
+ for(int i=0;i<6&&fgets(details[i],512,f);i++)details[i][strcspn(details[i],"\r\n")]=0;
+ fclose(f);
+}
+static void dashboard(int a){
+ char buf[256];
+ box(20,65,760,391,bg);box(26,70,748,2,a);
+ label(40,100,370,2,a,heading[page]);
+ if(page>=4)label(347,100,416,1,white,games[rows[pos]].name);
+ if(page==3){
+  const char*lines[]={"Use sua conta no RetroArch Net.","Settings → Achievements → Username / Password","Carregue o jogo no Net com um core compatível.","Quick Menu → Achievements mostra o progresso.","Modo casual. O Orbit não solicita a sua senha."};
+  for(int j=0;j<5;j++)label(44,157+j*47,710,1,j?white:a,lines[j]);
+ }else if(page==4){
+  Game g=games[rows[pos]];
+  snprintf(buf,sizeof buf,"%s     /     %s     /     %s",names[g.system],*details[0]?details[0]:"Ano desconhecido",*details[1]?details[1]:"Sem gênero");
+  label(44,153,710,1,white,buf);
+  label(44,190,710,0,a,*details[2]?details[2]:"Sem fabricante cadastrado");
+  for(int j=0;j<3;j++)label(44,234+32*j,710,0,white,j||*details[3]?details[3+j]:"A lê os dados do gamelist.xml deste sistema.");
+  int m=maskOf(g);
+  snprintf(buf,sizeof buf,"%s  %s  %s  %s  %s",m&1?"Spinner":"",m&2?"Paddle":"",m&4?"Trackball":"",m&8?"Vertical":"",m&16?"Pinball":"");
+  label(44,350,710,1,a,m?buf:profiles[g.control]);label(44,385,710,0,muted,g.path);
+ }else{
+  for(int i=0;i<(page==5?6:5);i++){
+   int y=152+i*44,fg=i==cursor?bg:white;
+   if(i==cursor)box(36,y-18,727,37,a);
+   label(52,y,480,1,fg,page==1?filters[i+1]:page==2?leds[i]:media[i]);buf[0]=0;
+   if(page==1){int n=0;for(int j=0;j<total;j++)if(maskOf(games[j])&(1<<i))n++;snprintf(buf,sizeof buf,"%d jogos",n);}
+   if(page==2&&i==led)strcpy(buf,"Menu ativo");
+   if(page==5&&i==4)strcpy(buf,videoOff?"Não":"Sim");
+   label(590,y,160,0,fg,buf);
+  }
+ }
+ label(42,430,715,0,a,*notice?notice:page==3?(netAvailable?"A Abrir Net com conquistas    B Voltar":"RetroArch Net ausente    B Voltar"):page==4?"A Atualizar ficha    → Media Center    B Voltar":page==5?"A Executar    B Voltar / cancelar    ← Game Info":page==2?"A Aplicar ao menu    B Voltar":"A Explorar    B Voltar");
+}
+static void fetch(Game*g,const char*mode){
+ batch=!strcmp(mode,"batch")||!strcmp(mode,"import");
+ fetchInfo=!strcmp(mode,"info");unlink("media.progress");
+ notice="Buscando...    B Cancelar";
+ scraping=fork();
+ if(scraping==0){execl("/bin/sh","sh","scrape.sh",mode,g->path,(char*)NULL);_exit(7);}
+ if(scraping<0){scraping=0;notice="Erro ao abrir scraper";}
+}
+static int pageAction(int k){
+ notice="";
+ if(k==3||k==6){page=0;return 0;}
+ if(page>=4&&(k==30||k==31)){page=9-page;cursor=0;readInfo(&games[rows[pos]]);return 0;}
+ int n=page==5?6:5;
+ if(k==29||k==32)cursor=(cursor+(k==29?n-1:1))%n;
+ if(k!=1)return 0;
+ if(page==1){filter=cursor+1;tab=searching=pos=top=page=0;sys=-1;rebuild();}
+ else if(page==2){
+  FILE*f=fopen("lights.tmp","w");if(!f){notice="Erro ao salvar";return 0;}
+  fprintf(f,"%d\n",cursor);if(fclose(f)||rename("lights.tmp","lights")){notice="Erro ao salvar";return 0;}
+  led=cursor;save(2);return 44;
+ }else if(page==3){if(netAvailable){save(2);return 46;}}
+ else if(page==4||cursor==5)fetch(&games[rows[pos]],"info");
+ else if(cursor==4){
+  if(videoOff){if(!unlink("video.off"))videoOff=0;}
+  else{FILE*f=fopen("video.off","w");if(f){fclose(f);videoOff=1;}}
+  coverid=-2;
+ }else{const char*modes[]={"local","import","online","batch"};fetch(&games[rows[pos]],modes[cursor]);}
+ return 0;
+}

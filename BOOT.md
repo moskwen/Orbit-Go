@@ -1,4 +1,14 @@
-# Inicialização experimental
+# Orbit Go 0.6 · Boot pelo cartão
+
+O [guia comunitário](https://forums.atariage.com/topic/389461-manual-firmware-patching-guide-atari-gamestation-go/) descreve variantes de inicialização. Só teste a opção com patch que verifica .useLauncher e chama bin/AGSG_CCF_FE/launcher.sh. A versão que abre diretamente o binário pode ignorar o Orbit. Teste primeiro OrbitGo.zip e mantenha um backup do cartão.
+
+Na pasta frontend, execute `python3 autostart.py /Volumes/atari`. O instalador preserva o launcher em bin/OrbitUI/launcher.original e cria .useLauncher. Não modifica o firmware. Ao ligar, confira se Orbit apareceu antes de abrir qualquer atalho. O log bin/OrbitUI/boot.log indica a execução do script, inclusive quando chamado manualmente.
+
+Para desativar, remova o marcador .useLauncher criado pelo instalador. Para restaurar o launcher, rode `python3 autostart.py /Volumes/atari --restore` antes de voltar à interface anterior. O arquivo .orbit-off na raiz também faz o script chamar o launcher original. A simulação local cobriu falha de inicialização e restauração. O teste de boot físico permanece pendente.
+
+## Histórico do teste com RetroArch 0.1
+
+
 
 O teste requer Orbit 0.1 instalado e firmware comunitário que chama bin/AGSG_CCF_FE/launcher.sh ao encontrar .useLauncher na raiz. Confirme a versão do patch antes de instalar. Versões que abrem o binário diretamente podem abrir o launcher antigo. O instalador não grava firmware. [Discussão do patch](https://forums.atariage.com/topic/392285-gamestation-go-and-mega-firmware-patcher-information/)
 

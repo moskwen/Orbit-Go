@@ -22,9 +22,14 @@ import (
 var repos = map[string]string{"colecovision": "Coleco_-_ColecoVision", "intellivision": "Mattel_-_Intellivision", "mame": "MAME", "atari2600paddle": "Atari_-_2600", "atari2600homebrew": "Atari_-_2600", "atari2600": "Atari_-_2600", "atari5200": "Atari_-_5200", "atari7800": "Atari_-_7800", "atarilynx": "Atari_-_Lynx", "nes": "Nintendo_-_Nintendo_Entertainment_System", "snes": "Nintendo_-_Super_Nintendo_Entertainment_System", "gameboy": "Nintendo_-_Game_Boy", "gameboycolor": "Nintendo_-_Game_Boy_Color", "gameboyadvance": "Nintendo_-_Game_Boy_Advance", "segagenesis": "Sega_-_Mega_Drive_-_Genesis", "segamastersystem": "Sega_-_Master_System_-_Mark_III", "segagamegear": "Sega_-_Game_Gear", "playstation": "Sony_-_PlayStation", "pcengine": "NEC_-_PC_Engine_-_TurboGrafx_16"}
 
 type Entry struct {
-	Path  string `xml:"path"`
-	Name  string `xml:"name"`
-	Image string `xml:"image"`
+	Date      string `xml:"releasedate"`
+	Genre     string `xml:"genre"`
+	Dev       string `xml:"developer"`
+	Publisher string `xml:"publisher"`
+	Desc      string `xml:"desc"`
+	Path      string `xml:"path"`
+	Name      string `xml:"name"`
+	Image     string `xml:"image"`
 }
 
 var entries = map[string]Entry{}
@@ -313,6 +318,39 @@ func one(mode, p string) int {
 		return 2
 	}
 	out := fmt.Sprintf("covers/%08x.rgb", hash)
+	if mode == "info" {
+		m := info(folder, file)
+		if m.Dev == "" {
+			m.Dev = m.Publisher
+		}
+		if m.Date+m.Genre+m.Dev+m.Desc == "" {
+			return 3
+		}
+		lines := make([]string, 6)
+		for i, v := range []string{m.Date, m.Genre, m.Dev} {
+			t := []rune(strings.Join(strings.Fields(v), " "))
+			limit := 60
+			if i == 0 {
+				limit = 4
+			}
+			lines[i] = string(t[:min(len(t), limit)])
+		}
+		i := 3
+		for _, word := range strings.Fields(m.Desc) {
+			if len([]rune(lines[i]+word)) > 69 {
+				i++
+				if i >= 6 {
+					break
+				}
+			}
+			lines[i] += word + " "
+		}
+		path := fmt.Sprintf("covers/%08x.info", hash)
+		if os.WriteFile(path+".tmp", []byte(strings.Join(lines, "\n")+"\n"), 0644) != nil || os.Rename(path+".tmp", path) != nil {
+			return 6
+		}
+		return 0
+	}
 	clip := fmt.Sprintf("covers/%08x.vid", hash)
 	if mode == "batch" {
 		if _, err := os.Stat(out); err == nil {

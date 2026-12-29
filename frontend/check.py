@@ -52,3 +52,12 @@ with TemporaryDirectory() as tmp:
     sp.run(['sh','-c','GAME_LIB=mame2003_libretro.so\nAPPEND_CFG=base.cfg\n'+sh],cwd=root,check=True)
     assert 'savestate_auto_load' not in (root/'extra.cfg').read_text()
     print('OK: T9, Game Switcher, separate session directory and MAME exclusion')
+    for f in ['state','recent.txt','favorites.txt','profiles.tsv','studio.tsv']:
+        (root/f).unlink(missing_ok=True)
+    run('ldddddadda','0 0 1 0')
+    run('lddddddada','',44)
+    assert (root/'lights').read_text().strip()=='1'
+    (root/'state').unlink()
+    run('ldaaaa','3 1 9 0')
+    assert (root/'state').read_text().split()[0]=='4'
+    print('OK: Arcade Explorer, LED Studio, themes')

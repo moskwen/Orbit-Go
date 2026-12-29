@@ -3,7 +3,7 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.5 startup"
+echo "Orbit 0.6 startup"
 rm -f /tmp/orbit-scrape
 if [ ! -s retroarch-features.txt ]; then "$2" --features > retroarch-features.txt 2>&1; fi
 cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
@@ -17,6 +17,14 @@ while :; do
     mode=18
     if [ "$ball" = 1 ]; then leds="$leds,tball"; fi
     if [ "$dial" = 1 ]; then leds="$leds,spin"; mode=20; fi
+    preset=0
+    if [ -r lights ]; then read -r preset <lights; fi
+    case "$preset" in
+      1) leds=A,B,dpad ;;
+      2) leds=A,B,X,Y,dpad,tball,spin ;;
+      3) leds=Y,0 ;;
+      4) leds=A,B,X,Y,dpad,L1,R1,L2,R2,kpad,tball,spin ;;
+    esac
     /mnt/sdcard/bin/gsgparm -0 all -1 "$leds" -k "$mode"
     rm -f /tmp/orbit-choice
     /tmp/orbit-ui
@@ -39,6 +47,10 @@ while :; do
             fi
             ;;
         44) continue ;;
+        46)
+            printf '%s\n' 'cheevos_enable = "true"' 'cheevos_hardcore_mode_enable = "false"' 'settings_show_achievements = "true"' 'cheevos_richpresence_enable = "false"' >/tmp/orbit-achievements.cfg
+            cat "$1" >>/tmp/orbit-achievements.cfg && sh /sdcard/bin/OrbitNet/net.sh /tmp/orbit-achievements.cfg orbit
+            rm -f /tmp/orbit-achievements.cfg ;;
         45) sh /sdcard/bin/OrbitNet/net.sh "$1" orbit ;;
         43) "$2" --menu -c /sdcard/bin/Orbit/RetroArch.cfg --appendconfig "$1" >retroarch.log 2>&1 ;;
         *) break ;;

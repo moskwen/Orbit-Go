@@ -1,8 +1,8 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.5 alpha · Batch artwork, local video, native 1024×600 interface, T9, Control Studio and optional RetroArch Net**](frontend/README.md)
+[**0.6 alpha · Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
 
-![Orbit Go sample library](preview.png)
+![Neon grid with sample data](frontend/tron.png)
 
 ## Orbit Go · 0.1 experimental
 

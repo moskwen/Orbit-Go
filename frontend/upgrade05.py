@@ -36,4 +36,4 @@ try:
 except BaseException:
     for n in files:copy(old/n,ui/n)
     raise
-print('Orbit 0.5 verified')
+print('Orbit 0.6 verified')

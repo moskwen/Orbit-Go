@@ -1,12 +1,24 @@
-# Orbit Go 0.5 alpha · Atari GameStation Go
+# Orbit Go 0.6 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.5 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.6 still needs device validation. Do not flash firmware to try it.
 
-## Mídia no Orbit 0.5
+## Orbit 0.6
 
-Com o cartão 0.4 original, use `python3 upgrade05.py /Volumes/atari` na pasta frontend. Para restaurar 0.4, acrescente `--restore`. A atualização preserva o RetroArch e guarda os três arquivos anteriores em backup-0.4.
+Com a versão original 0.4, rode `python3 upgrade05.py /Volumes/atari`. Com a versão 0.5, use `python3 upgrade06.py /Volumes/atari`. Ambos instalam o código atual. Para desfazer, use o mesmo comando com `--restore`. O [boot automático opcional](../BOOT.md) é separado.
+
+- A barra mostra hora local, bateria e conexão de wlan0. Dois traços indicam leitura indisponível. A conexão não garante internet.
+- Em Ajustes, Tema alterna treze paletas. TRON usa uma grade procedural. As outras nove novas paletas são Sakura, Matrix, Âmbar, Gelo, Lava, Mono, Lima, Cosmo e Oceano.
+- Arcade Explorer conta e abre listas por controle e orientação. Os dados dependem das marcações do índice e dos perfis manuais. LED Studio escolhe entre cinco perfis para o menu. A iluminação durante a partida continua sob controle do script do jogo.
+- RetroAchievements abre o RetroArch Net com conquistas em modo casual. Use Settings → Achievements para entrar e carregue o jogo no Net. O serviço recebe dados da conta e da partida. O RetroArch pode guardar um token no cartão. Não compartilhe configurações ou logs pessoais. Consulte o [guia Libretro](https://docs.libretro.com/guides/retroachievements/).
+- Em um jogo, SELECT e esquerda abre Game Info. A lê ano, gênero, fabricante e descrição do gamelist.xml local. SELECT e direita abre Media Center. Os controles de vídeo e a busca estão abaixo.
+
+![Media Center](media.png)
+
+## Mídia
+
+
 
 Selecione um jogo e abra SELECT. Em **Mídia local**, A importa um jogo, X percorre todo o sistema e Y liga ou desliga vídeos. Em **Capa online**, A busca um jogo e X tenta até 20 sem capa a partir do selecionado no índice do sistema. B cancela e mantém os itens concluídos. Selecione outro ponto para o próximo lote. O modo online consulta o [catálogo do Libretro](https://docs.libretro.com/guides/roms-playlists-thumbnails/) por HTTPS. O servidor recebe o sistema e os arquivos de imagem solicitados. A busca prioriza imagens locais, depois capa, captura e tela de título. A aproximação por título pode escolher outra região ou edição. Sem capa, jogos com retomada podem mostrar a captura da sessão.
 
@@ -58,7 +70,7 @@ Para atualizar a biblioteca, use `python3 setup.py /Volumes/atari --index`. Para
 1. Abra Ajustes e aperte Select. Teste Y, 0 e o direcional. O perfil espera Y = 4 e 0 = 23. B volta. Ative Trackball ou Spinner individualmente e confira se aparecem movimentos. Ativar um deles reinicia apenas o menu. A navegação usa movimento vertical do mouse para trackball e horizontal ou roda para spinner.
 2. Na aba Consoles, use Y para alternar entre todos, spinner, paddle, trackball, vertical e pinball. A abre. B volta. X alterna favoritos. L/R paginam. A lista indexa arquivos diretamente dentro das pastas reconhecidas pelo script. Subpastas e formatos não listados ficam de fora.
 3. Sobre um jogo, pressione Select. Em Controle, escolha Pinball para começar com 90° e Y/0. Ajuste para 270° ou normal se necessário. As combinações são L/R, esquerda/direita, B/A, esquerda/A e seus inversos. O primeiro comando fica em Y, o segundo em 0. O perfil NES começa em esquerda/A. O mapeamento é experimental e depende do core e de seus overrides. A rotação não transforma uma mesa horizontal em mesa retrato. Saia com B e use A para jogar.
-4. Veja Mídia no Orbit 0.5 para importar capas e vídeos.
+4. Veja Mídia para importar capas e vídeos.
 5. Em Ajustes, Abrir RetroArch usa o perfil existente do Orbit. Os jogos da biblioteca usam o script comunitário. O atualizador online de cores não foi validado. Os perfis de rotação e flippers se aplicam à rota libretro, não aos emuladores independentes.
 
 A identificação de controles usa uma lista parcial, nomes de arquivos, opcionais perfis por jogo e, para MAME, um arquivo mame.xml de -listxml na raiz do cartão, se disponível. A classificação indica candidatos. LEDs e eixos precisam de teste físico. Se a volta ao menu falhar, guarde bin/OrbitUI/ui.log e game.log. Não publique ROMs ou dados pessoais.

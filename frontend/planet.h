@@ -40,6 +40,16 @@ static void planet(int a){
     if(ring<88||fabsf(ring-115)<1||fabsf(ring-139)<1)w=.95f;
     col=blend(col,blend(a,white,.62f),w*(v<0?.64f:1));
    }
+   if(skin==3){
+    float depth=j-112,dist=sqrtf(x*x+(j-66)*(j-66));
+    col=blend(bg,a,.32f*expf(-fabsf(depth)/14.f));
+    if(depth>0&&(fabsf(remainderf(x*55/(depth+9),26))<.8f||fabsf(remainderf(2100/(depth+9),14))<.65f))col=blend(col,a,.65f);
+    if(j==112)col=a;
+    float edge=fabsf(dist-38);
+    col=blend(col,a,.64f*expf(-edge/5.f));
+    if(edge<1.8f)col=white;
+    if(fabsf(dist-29)<1.2f)col=0xff962b;
+   }
    pixels[j*290+i]=0xff000000u|col;
   }
   SDL_Surface*surface=sCreateRGBSurfaceFrom(pixels,290,208,32,1160,0xff0000,0xff00,255,0xff000000);

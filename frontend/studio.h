@@ -26,7 +26,7 @@ static void studioView(Game*g,int a){
   if(i==choice)box(307,y-14,455,29,a);
   label(320,y,268,0,fg,items[i]);label(615,y,144,0,i==choice?bg:a,values[i]);
  }
- const char*help=choice==3?"A Este jogo    X Console    Y Vídeos    B Cancelar":choice==4?"A Este jogo    X Até 20 a partir daqui    B Cancelar":choice==5?"Salva ao sair do RetroArch. Use apenas em cores compatíveis.":choice==9?"X depois A restaura controles. Os arquivos de estado ficam no cartão.":choice>=7?"Ajuste global da navegação no menu. B volta.":"A Alterar    B Voltar    SELECT Fechar";
+ const char*help=choice==3?"A Este jogo    X Console    Y Vídeos    B Cancelar":choice==4?"A Este jogo    X Até 20 a partir daqui    B Cancelar":choice==5?"Salva ao sair do RetroArch. Use apenas em cores compatíveis.":choice==9?"X depois A restaura controles. Os arquivos de estado ficam no cartão.":choice>=7?"Ajuste global da navegação no menu. B volta.":"← Game Info     → Media Center     A Alterar     B Voltar";
  label(34,421,733,0,a,*notice?notice:help);
 }
 static int confirmReset;
