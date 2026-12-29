@@ -95,11 +95,24 @@ func main() {
 	folder := filepath.Join(root, parts[0])
 	file := parts[1]
 	stem := strings.TrimSuffix(file, filepath.Ext(file))
-	meta := info(folder, file)
+
 	var hash uint32 = 5381
 	for _, c := range []byte(p) {
 		hash = hash*33 + uint32(c)
 	}
+	if os.Args[1] == "snapshot" {
+		dir := fmt.Sprintf("sessions/%08x", hash)
+		f, err := os.Open(filepath.Join(dir, stem+".state.auto.png"))
+		if err != nil {
+			os.Exit(3)
+		}
+		defer f.Close()
+		if !convert(f, filepath.Join(dir, "preview.rgb")) {
+			os.Exit(3)
+		}
+		return
+	}
+	meta := info(folder, file)
 	if os.MkdirAll("covers", 0755) != nil {
 		os.Exit(2)
 	}

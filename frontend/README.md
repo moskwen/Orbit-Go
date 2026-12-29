@@ -1,8 +1,21 @@
-# Orbit Go 0.2 alpha · Atari GameStation Go
+# Orbit Go 0.3 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. The native frontend has **not** been verified on the handheld. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. It still needs a hardware test. Do not flash firmware to try it.
+
+## Atualizar a versão 0.2
+
+Na pasta frontend, execute `python3 upgrade.py /Volumes/atari` em uma instalação 0.2 original. Para restaurar os executáveis e scripts anteriores, use `python3 upgrade.py /Volumes/atari --restore`. A pasta backup-0.2 fica no cartão. Preserve essa pasta e suas configurações antes de repetir uma instalação. O procedimento não substitui o RetroArch. Se o menu fechar, confira bin/OrbitUI/ui.log e retroarch-features.txt. A primeira abertura consulta o executável local com --features.
+
+## Novidades
+
+- **T9**. Digite 62746 na biblioteca para procurar Mario. B apaga um dígito e X limpa. Os números também podem representar dígitos do título.
+- **Control Studio**. Select sobre um jogo abre o painel. Mouse escolhe o índice do dispositivo para o perfil de jogo. Passo e inversão são globais e afetam a navegação por movimento no menu. X e depois A na última linha limpa o perfil sem apagar estados.
+- **Game Switcher**. Start abre os últimos 30 jogos. Ative Retomada no Control Studio antes de iniciar um título compatível e use Quit RetroArch para retornar. O menu é encerrado durante a emulação. Quando o core gera um estado automático e uma miniatura, a imagem aparece na lista. Estados do Orbit ficam em bin/OrbitUI/sessions, separados por jogo. Saves de bateria continuam sendo os do próprio emulador. Evite alternar versões de cores com estados ativos. A retomada é experimental e fica desligada por padrão. MAME e binários independentes apenas reabrem o jogo.
+- A busca local usa o índice existente. O menu não carrega o catálogo de imagens inteiro. O teste local no Mac com SDL dummy e 4.767 entradas registrou aproximadamente 25 MiB de pico residente ao renderizar uma busca. Esse valor não mede o consumo real no console.
+
+![Control Studio](studio.png)
 
 ## Instalação e recuperação
 
@@ -14,7 +27,7 @@ python3 setup.py /Volumes/atari
 
 Ejete e abra **Micro SD Card → Orbit → OrbitGo.zip**. O instalador cria bin/OrbitUI e o novo atalho, guarda o script anterior e acrescenta uma chamada ao menu e outra aos perfis. Não troca o firmware, cores, ROMs ou configurações globais. O script comunitário preexistente continua controlando o lançamento. Se o layout divergir, pare e confira a versão. O boot automático opcional da versão 0.1 não faz parte deste teste.
 
-Para atualizar a biblioteca, use `python3 setup.py /Volumes/atari --index`. Para restaurar o script anterior e retirar o atalho, use `python3 setup.py /Volumes/atari --restore`. A pasta bin/OrbitUI fica preservada com suas preferências e backups. Antes de reinstalar, mova essa pasta para fora do cartão. Restaure a versão 0.2 antes de remover a 0.1.
+Para atualizar a biblioteca, use `python3 setup.py /Volumes/atari --index`. Para restaurar o script anterior e retirar o atalho, use `python3 setup.py /Volumes/atari --restore`. A pasta bin/OrbitUI fica preservada com suas preferências e backups. Antes de reinstalar, mova essa pasta para fora do cartão. Restaure a versão do frontend antes de remover a 0.1.
 
 ## Primeiro teste
 
@@ -28,10 +41,10 @@ A identificação de controles usa uma lista parcial, nomes de arquivos, opciona
 
 ## Build and checks
 
-The supplied ARM binaries target Linux armhf. The UI dynamically loads SDL2 and SDL2_ttf. The Go helper runs only while scraping. Use Zig 0.13 with the SDL 2.30.9 include directory, and Go 1.27 or compatible.
+The supplied ARM binaries target Linux armhf. The UI loads SDL2. The bundled orbit.atlas contains glyphs rendered from the included font using atlas.c with SDL2_ttf on macOS. The Go helper runs only while scraping. Use Zig 0.13 with the SDL 2.30.9 include directory, and Go 1.27 or compatible.
 
 ```sh
-zig cc -target arm-linux-gnueabihf.2.17 -mcpu=arm1176jzf_s -I"$SDL_INCLUDE" -Os -s orbit.c -ldl -o orbit-armhf
+zig cc -target arm-linux-gnueabihf.2.17 -mcpu=arm1176jzf_s -I"$SDL_INCLUDE" -fPIE -pie -Os -s orbit.c -ldl -o orbit-armhf
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags="-s -w" -o scrape-armhf scrape.go
 cc -I"$SDL_INCLUDE" -O2 orbit.c -o /tmp/orbit-test
 python3 check.py /tmp/orbit-test

@@ -12,24 +12,21 @@
 #define API(X) X(Init) X(CreateWindow) X(CreateRenderer) X(RenderSetLogicalSize) X(SetRenderDrawColor) X(RenderFillRect) X(RenderClear) X(RenderPresent) X(CreateTextureFromSurface) X(RenderCopy) X(FreeSurface) X(DestroyTexture) X(WaitEventTimeout) X(GetTicks) X(CreateRGBSurfaceFrom) X(NumJoysticks) X(JoystickOpen) X(Quit) X(GetError) X(RenderReadPixels) X(ShowCursor)
 #define DECL(n) static __typeof__(&SDL_##n) s##n;
 API(DECL)
-static int (*ttInit)(void);
-static void *(*font)(const char*,int);
-static SDL_Surface*(*render)(void*,const char*,SDL_Color);
 static SDL_Renderer *r;
-static void *fonts[4];
+static unsigned char atlas[3][228][1026];
 static const int W=800,H=468;
 static int skin,tab,sys=-1,pos,top,count,total,systems,nfav,nrecent;
 static const int white=0xf5f7fa,muted=0xa8b8c7,bg=0x101624,panel=0x192336;
 static int accents[]={0x69efd0,0xffae73,0xc0a5ff};
 static char *themes[]={"Menta","Solar","Violeta"};
 #define MAX 50000
-typedef struct {char *path,*name;int system,fav,flags,rotate,flip,control;} Game;
+typedef struct {char *path,*name;int system,fav,flags,rotate,flip,control,resume,mouse;} Game;
 static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
-static char *tabs[]={"Consoles","Favoritos","Recentes","Ajustes"};
+static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
 static char *options[]={"Abrir RetroArch","Tema","Fundo animado","Trackball","Spinner","Sair para o Atari"};
-static int diagnostic;
+static int diagnostic,testing;
 static pid_t scraping;
 static char sample[100]="Pressione um botão ou mova um controle";
 static int moving=1,ball=0,dial=0,filter=0,popup=0,choice=0,frame=0;
@@ -37,7 +34,7 @@ static char *filters[]={"Todos","Spinner","Paddle","Trackball","Vertical","Pinba
 static char *profiles[]={"Padrão","Spinner","Paddle","Trackball","Pinball"};
 static char *flips[]={"Não","L/R","←/→","B/A","R/L","→/←","A/B","←/A","A/←"};
 static char *turns[]={"Normal","90°","270°"};
-static char *detail[]={"Controle","Girar tela","Flippers Y / 0","Capa local","Capa online","Voltar"};
+
 static char *notice="";
 static unsigned key(const char*p){unsigned h=5381;for(;*p;p++)h=h*33+(unsigned char)*p;return h;}
 static char *yesno(int x){return x?"Sim":"Não";}
@@ -82,6 +79,13 @@ static int load(void){
    if(i>=0&&a>=0&&a<3&&b>=0&&b<9&&c>=0&&c<5){games[i].rotate=a;games[i].flip=b;games[i].control=c;}
   }fclose(f);
  }
+ f=fopen("studio.tsv","r");if(f){
+  while(fgets(line,sizeof line,f)){
+   int a,b,k=0;if(sscanf(line,"%d %d%n",&a,&b,&k)!=2||line[k]!='\t')continue;
+   line[strcspn(line,"\r\n")]=0;int i=readid(line+k+1);
+   if(i>=0&&b>=0&&b<=3){games[i].resume=a==1;games[i].mouse=b;}
+  }fclose(f);
+ }
  f=fopen("state","r");if(f){
   if(fscanf(f,"%d%d%d%d",&skin,&tab,&sys,&pos)!=4){skin=tab=pos=0;sys=-1;}
   if(fscanf(f,"%d%d%d%d",&moving,&ball,&dial,&filter)!=4||filter<0||filter>5)filter=0;fclose(f);
@@ -92,18 +96,22 @@ static int load(void){
  }return 0;
 }
 static int save(int kind){
- const char*path=kind==0?"favorites.txt":kind==1?"recent.txt":kind==3?"profiles.tsv":"state";
+ const char*path=kind==0?"favorites.txt":kind==1?"recent.txt":kind==3?"profiles.tsv":kind==4?"studio.tsv":"state";
  FILE*f=fopen("orbit.tmp","w");if(!f)return 0;
  if(kind==0){for(int i=0;i<total;i++)if(games[i].fav)fprintf(f,"%s\n",games[i].path);}
  else if(kind==1){for(int i=0;i<nrecent;i++)fprintf(f,"%s\n",games[recent[i]].path);}
+ else if(kind==4){for(int i=0;i<total;i++){Game g=games[i];if(g.resume||g.mouse)fprintf(f,"%d %d\t%s\n",g.resume,g.mouse,g.path);}}
  else if(kind==3){for(int i=0;i<total;i++){Game g=games[i];if(g.rotate||g.flip||g.control)fprintf(f,"%d %d %d\t%s\n",g.rotate,g.flip,g.control,g.path);}}
  else fprintf(f,"%d %d %d %d %d %d %d %d\n",skin,tab,sys,pos,moving,ball,dial,filter);
  int bad=ferror(f);if(fclose(f)||bad)return 0;return rename("orbit.tmp",path)==0;
 }
-static int list(void){return tab==1||tab==2||sys>=0||(!tab&&filter);}
+static unsigned codepoint(const char**p);
+#include "library.h"
+static int list(void){return searching||tab==1||tab==2||sys>=0||(!tab&&filter);}
 static void rebuild(void){
  count=0;
- if(tab==3)count=6;
+ if(searching){for(int i=0;i<total;i++)if(matches(games[i].name))rows[count++]=i;}
+ else if(tab==3)count=6;
  else if(tab==2){count=nrecent;memcpy(rows,recent,count*sizeof(int));}
  else if(!tab&&filter){
   for(int i=0;i<total;i++){
@@ -121,21 +129,49 @@ static void rebuild(void){
 static void box(int x,int y,int w,int h,int c){
  SDL_Rect q={x,y,w,h};sSetRenderDrawColor(r,c>>16,c>>8,c,255);sRenderFillRect(r,&q);
 }
-static void label(int x,int y,int max,int size,int c,const char*t){
- SDL_Surface*s=render(fonts[size],t,(SDL_Color){c>>16,c>>8,c,255});if(!s)return;
- SDL_Texture*z=sCreateTextureFromSurface(r,s);
- SDL_Rect a={0,0,s->w>max?max:s->w,s->h},b={x,y-s->h/2,a.w,a.h};
- if(z){sRenderCopy(r,z,&a,&b);sDestroyTexture(z);}sFreeSurface(s);
+static unsigned codepoint(const char**p){
+ const unsigned char*s=(const unsigned char*)*p;unsigned c=*s++;
+ if(c>=192){int n=c<224?1:c<240?2:3;c&=127>>(n+1);
+  while(n--){if((*s&192)!=128){c='?';break;}c=c*64+(*s++&63);}
+ }
+ *p=(const char*)s;return c;
 }
-static int coverid=-2;
+static void label(int x,int y,int max,int size,int c,const char*t){
+ static uint32_t pixels[800*32];
+ if(max>800)max=800;
+ memset(pixels,0,max*32*sizeof(*pixels));
+ int w=0;
+ while(*t&&w<max){
+  unsigned n=codepoint(&t);
+  if(n>255)n=n==8592?256:n==8594?257:n==8230?258:n==8217?259:'?';
+  if(n<32)n='?';
+  unsigned char*g=atlas[size][n-32];
+  int gw=g[0]>32?32:g[0],gh=g[1]>32?32:g[1];
+  for(int v=0;v<gh;v++)for(int u=0;u<gw&&w+u<max;u++)
+   pixels[(v+(32-gh)/2)*max+w+u]=(uint32_t)c|((uint32_t)g[2+v*32+u]<<24);
+  w+=gw;
+ }
+ if(!w)return;
+ SDL_Surface*surface=sCreateRGBSurfaceFrom(pixels,max,32,32,4*max,0xff0000,0xff00,255,0xff000000);
+ if(!surface)return;
+ SDL_Texture*z=sCreateTextureFromSurface(r,surface);
+ SDL_Rect dst={x,y-16,max,32};
+ if(z){sRenderCopy(r,z,NULL,&dst);sDestroyTexture(z);}sFreeSurface(surface);
+}
+static int coverid=-2,coverTab=-1;
 static SDL_Texture*cover;
 static void showcover(int id){
- if(coverid!=id){
+ if(coverid!=id||coverTab!=tab){coverTab=tab;
   if(cover)sDestroyTexture(cover);
   cover=NULL;coverid=id;
   if(id>=0){
    char path[64];snprintf(path,sizeof path,"covers/%08x.rgb",key(games[id].path));
-   FILE*f=fopen(path,"rb");if(f){
+   FILE*f=NULL;
+   if(tab==2&&games[id].resume){
+    char shot[80];snprintf(shot,sizeof shot,"sessions/%08x/preview.rgb",key(games[id].path));
+    f=fopen(shot,"rb");
+   }
+   if(!f)f=fopen(path,"rb");if(f){
     static unsigned char pixels[156*144*3];
     if(fread(pixels,1,sizeof pixels,f)==sizeof pixels){
      SDL_Surface*v=sCreateRGBSurfaceFrom(pixels,156,144,24,468,255,65280,16711680,0);
@@ -146,13 +182,18 @@ static void showcover(int id){
  }
  if(cover){SDL_Rect dst={62,141,156,144};sRenderCopy(r,cover,NULL,&dst);}
 }
+#include "studio.h"
 static void draw(void){
  int a=accents[skin];char b[100];
  sSetRenderDrawColor(r,16,22,36,255);sRenderClear(r);
  label(28,33,220,2,white,"ORBIT");label(111,33,60,2,a,"GO");
- label(640,33,140,0,muted,"ORBIT   /   0.2");
+ label(640,33,140,0,muted,"ORBIT   /   0.3");
  box(26,62,748,1,0x334054);
- for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,83,3,a);}
+ if(searching){
+  label(28,91,410,2,a,*digits?digits:"Busca T9");
+  label(422,91,356,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
+ }
+ else for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,83,3,a);}
  box(26,129,229,280,panel);
  // Planet and rings, rasterised only when the screen changes.
  for(int i=0;i<41;i++)box(36+(i*71+frame/(1+i%3))%205,139+(i*i*13)%127,i%4?2:3,2,0x546782);
@@ -167,10 +208,10 @@ static void draw(void){
   }
  }
  showcover(list()&&count?rows[pos]:-1);
- label(43,296,195,0,a,tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
- label(43,329,200,2,white,tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
+ label(43,296,195,0,a,searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
+ label(43,329,200,2,white,searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
  if(list()&&count)snprintf(b,sizeof b,"%s",names[games[rows[pos]].system]);else snprintf(b,sizeof b,"%d jogos  /  %d favoritos",total,nfav);label(43,383,204,0,muted,b);
- if(!count)label(288,164,460,1,muted,filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
+ if(!count)label(288,164,460,1,muted,searching?"Nenhum resultado. B apaga.":filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
  for(int i=top;i<count&&i<top+6;i++){
   int y=129+(i-top)*47,fg=i==pos?bg:white;
   if(i==pos)box(273,y,492,43,a);
@@ -178,7 +219,8 @@ static void draw(void){
   const char*t=tab==3?options[i]:list()?games[id].name:names[i];
   label(286,y+21,357,1,fg,t);
   b[0]=0;
-  if(tab==3&&i==1)snprintf(b,sizeof b,"%s",themes[skin]);
+  if(tab==2){char path[600];snprintf(b,sizeof b,"%s",games[id].resume&&checkpoint(&games[id],path,sizeof path)?"SALVO":"ABRIR");}
+  else if(tab==3&&i==1)snprintf(b,sizeof b,"%s",themes[skin]);
   else if(tab==3&&i>=2&&i<=4)snprintf(b,sizeof b,"%s",yesno(i==2?moving:i==3?ball:dial));
   else if(tab==0&&sys<0&&!filter)snprintf(b,sizeof b,"%d",sizes[i]);
   else if(list()&&games[id].fav)snprintf(b,sizeof b,"FAV");
@@ -186,20 +228,9 @@ static void draw(void){
  }
  if(count>6){box(772,129,3,278,panel);box(772,129+pos*252/(count-1),3,26,a);}
  box(26,425,748,1,0x334054);
- label(28,446,640,0,muted,tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    B Voltar    X Favoritar    SELECT Opções    L/R Página":tab==0?"A Abrir    B Sair    Y Filtro    ← → Seções":"A Escolher    B Voltar    ← → Seções");
+ label(28,446,640,0,muted,searching?"A Jogar    B Apagar    X Limpar    SELECT Opções":tab==2?"A Abrir / retomar    SELECT Control Studio    B Voltar":tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    B Voltar    X Favoritar    SELECT Opções    L/R Página":tab==0?"A Abrir    Y Filtro    0-9 T9    START Game Switcher":"A Escolher    B Voltar    ← → Seções");
  snprintf(b,sizeof b,"%d / %d",count?pos+1:0,count);label(667,446,124,0,a,b);
- if(popup&&count){
-  Game g=games[rows[pos]];
-  box(92,47,616,373,bg);box(92,47,616,4,a);
-  label(118,83,560,2,white,g.name);
-  for(int i=0;i<6;i++){
-   int y=119+41*i,c=i==choice?bg:white;
-   if(i==choice)box(114,y-3,568,38,a);
-   label(128,y+15,370,1,c,detail[i]);
-   label(515,y+15,160,1,c,i==0?profiles[g.control]:i==1?turns[g.rotate]:i==2?flips[g.flip]:"");
-  }
-  label(118,388,565,0,a,*notice?notice:"A Alterar     B Voltar     Online envia o título ao GitHub");
- }
+ if(popup&&count)studioView(&games[rows[pos]],a);
  if(diagnostic){
   box(63,107,674,260,bg);box(63,107,674,4,a);
   label(90,158,610,2,white,"Teste de controles");
@@ -210,10 +241,24 @@ static void draw(void){
  sRenderPresent(r);
 }
 static int action(int k){
+ if(!popup&&k==7){searching=filter=0;digits[0]=0;sys=-1;tab=2;pos=top=0;rebuild();return 0;}
+ if(!popup&&keypad(k)>=0){
+  if(!searching){tab=0;filter=0;sys=-1;digits[0]=0;searching=1;}
+  size_t n=strlen(digits);if(n<sizeof digits-1){digits[n]='0'+keypad(k);digits[n+1]=0;}
+  pos=top=0;rebuild();return 0;
+ }
+ if(searching&&!popup){
+  if(k==3||k==0){size_t n=strlen(digits);if(n&&k==3)digits[n-1]=0;else digits[0]=0;
+   if(!digits[0])searching=0;
+   pos=top=0;rebuild();return 0;}
+  if(k==30||k==31){searching=0;digits[0]=0;}
+  if(k==4)return 0;
+ }
  if(popup){
   Game*g=&games[rows[pos]];notice="";
-  if(k==3||k==6||(k==1&&choice==5)){popup=0;rebuild();return 0;}
-  if(k==29||k==32)choice=(choice+(k==29?5:1))%6;
+  if(k==3||k==6){confirmReset=0;popup=0;rebuild();return 0;}
+  if(k==29||k==32){choice=(choice+(k==29?9:1))%10;confirmReset=0;return 0;}
+  studioEdit(g,k);
   if(k==1){
    if(choice==0){g->control=(g->control+1)%5;if(g->control!=4){g->flip=0;}if(g->control==4){if(!g->rotate)g->rotate=1;if(!g->flip)g->flip=!strncasecmp(g->path,"nes/",4)?7:1;}}
    if(choice==1)g->rotate=(g->rotate+1)%3;
@@ -245,17 +290,23 @@ static int action(int k){
   if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;if(!save(0))return 2;}
   if(k==1){
    if(tab==3){if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%3;if(pos==2)moving=!moving;if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:1;}}
-   else if(sys<0&&!tab&&!filter){sys=pos;pos=top=0;}
+   else if(sys<0&&!tab&&!filter&&!searching){sys=pos;pos=top=0;}
    else{
     int id=rows[pos],j=0;while(j<nrecent&&recent[j]!=id)j++;
     if(j==nrecent&&nrecent<30)nrecent++;
     if(j==30)j--;
     memmove(recent+1,recent,j*sizeof(int));recent[0]=id;
     if(tab==2)pos=0;
+    if(searching){sys=games[id].system;pos=0;for(int j=0;j<id;j++)if(games[j].system==sys)pos++;}
     if(!save(1)||!save(2))return 2;
     FILE*settings=fopen("launch","w");if(!settings)return 2;
     Game g=games[id];fprintf(settings,"%d %d %d %d\n",g.rotate,g.flip,g.control,g.flags);fclose(settings);
-    puts(games[id].path);return 42;
+    FILE*session=fopen("session","w");if(!session)return 2;
+    fprintf(session,"%d %08x %d\n",g.resume&&eligible(&g),key(g.path),g.mouse);
+    if(fclose(session))return 2;
+    if(testing)puts(games[id].path);
+    else {FILE*pick=fopen("/tmp/orbit-choice","w");if(!pick)return 2;fprintf(pick,"%s\n",games[id].path);if(fclose(pick))return 2;}
+    return 42;
    }
   }
  }
@@ -263,37 +314,47 @@ static int action(int k){
 }
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
- if(load())return 2;
+ setvbuf(stderr,NULL,_IONBF,0);
+ fprintf(stderr,"Orbit 0.3 init\n");
+ readTuning();
+ if(load()){perror("index.tsv");return 2;}
+ fprintf(stderr,"index: %d games, %d systems\n",total,systems);
  rebuild();
- if(argc==3&&!strcmp(argv[1],"--test")){
-  for(char*p=argv[2];*p;p++){int k=*p=='y'?4:*p=='s'?6:*p=='a'?1:*p=='x'?0:*p=='b'?3:*p=='r'?31:*p=='l'?30:*p=='d'?32:29;int v=action(k);if(v)return v;}
+ if(argc==2&&!strcmp(argv[1],"--probe"))return 0;
+ if(argc==3&&!strcmp(argv[1],"--test")){testing=1;
+  for(char*p=argv[2];*p;p++){int k=*p>='0'&&*p<='9'?(*p=='0'?23:20-3*((*p-'1')/3)+(*p-'1')%3):*p=='w'?7:*p=='y'?4:*p=='s'?6:*p=='a'?1:*p=='x'?0:*p=='b'?3:*p=='r'?31:*p=='l'?30:*p=='d'?32:29;int v=action(k);if(v)return v;}
   printf("%d %d %d %d\n",tab,pos,count,nfav);return 0;
  }
 #ifdef __APPLE__
  void*h=dlopen("SDL2.framework/SDL2",RTLD_NOW|RTLD_GLOBAL);
- void*t=dlopen("SDL2_ttf.framework/SDL2_ttf",RTLD_NOW);
- const char*face="/System/Library/Fonts/Supplemental/Arial Bold.ttf";
+
 #else
- void*h=dlopen("libSDL2-2.0.so.0",RTLD_NOW|RTLD_GLOBAL);
- if(!h)h=dlopen("libSDL2.so",RTLD_NOW|RTLD_GLOBAL);
- void*t=dlopen("libSDL2_ttf-2.0.so.0",RTLD_NOW);
- const char*face="/sdcard/retroarch/assets/font.ttf";
+ void*h=NULL;
+ const char*video[]={"libSDL2-2.0.so.0","libSDL2.so","libSDL2.so.0","/usr/lib/libSDL2-2.0.so.0",NULL};
+ for(int i=0;video[i]&&!h;i++){h=dlopen(video[i],RTLD_NOW|RTLD_GLOBAL);if(!h)fprintf(stderr,"%s\n",dlerror());}
 #endif
- if(!h||!t){fprintf(stderr,"SDL2/TTF unavailable: %s\n",dlerror());return 2;}
+ if(!h){fprintf(stderr,"SDL2 unavailable\n");return 2;}
 #define LINK(n) s##n=sym(h,"SDL_"#n);
  API(LINK)
- ttInit=sym(t,"TTF_Init");font=sym(t,"TTF_OpenFont");render=sym(t,"TTF_RenderUTF8_Blended");
- if(sInit(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK)||ttInit())return 2;
+ FILE*af=fopen("orbit.atlas","rb");
+ if(!af||fread(atlas,1,sizeof atlas,af)!=sizeof atlas){fprintf(stderr,"invalid font atlas\n");return 2;}fclose(af);
+ fprintf(stderr,"SDL init\n");
+ if(sInit(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK)){fprintf(stderr,"init: %s\n",sGetError());return 2;}
  int preview=argc>1;
- SDL_Window*w=sCreateWindow("Orbit Go",0,0,W,H,preview?SDL_WINDOW_HIDDEN:SDL_WINDOW_FULLSCREEN_DESKTOP);
- if(!w)return 2;
- r=sCreateRenderer(w,-1,preview?SDL_RENDERER_SOFTWARE:SDL_RENDERER_ACCELERATED);
- if(!r)r=sCreateRenderer(w,-1,SDL_RENDERER_SOFTWARE);
+ SDL_Window*w=sCreateWindow("Orbit Go",0,0,preview?W:0,preview?H:0,preview?SDL_WINDOW_HIDDEN:SDL_WINDOW_FULLSCREEN_DESKTOP);
+ if(!w){fprintf(stderr,"window: %s\n",sGetError());return 2;}
+ fprintf(stderr,"window created\n");
+ r=sCreateRenderer(w,-1,(preview||getenv("ORBIT_SOFTWARE"))?SDL_RENDERER_SOFTWARE:(SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC));
+ if(!r)r=sCreateRenderer(w,-1,0);
  if(!r){fprintf(stderr,"%s\n",sGetError());return 2;}
- sRenderSetLogicalSize(r,W,H);sShowCursor(0);
+ fprintf(stderr,"renderer ready\n");sRenderSetLogicalSize(r,W,H);sShowCursor(0);
  for(int j=0;j<sNumJoysticks();j++)sJoystickOpen(j);
- int sz[]={15,21,25};for(int i=0;i<3;i++)if(!(fonts[i]=font("SpaceGrotesk.ttf",sz[i]))&&!(fonts[i]=font(face,sz[i])))return 2;
- draw();
+ if(preview&&argc==3&&total){
+  sys=0;tab=filter=pos=top=0;rebuild();
+  if(!strcmp(argv[2],"studio")){popup=1;choice=2;games[0].control=4;games[0].flip=1;games[0].rotate=1;}
+  if(!strcmp(argv[2],"t9")){action(19);action(21);action(14);action(17);action(19);}
+ }
+ fprintf(stderr,"drawing menu\n");draw();fprintf(stderr,"menu ready\n");
  if(preview){
   unsigned char *pixels=malloc(W*H*3);if(sRenderReadPixels(r,NULL,SDL_PIXELFORMAT_RGB24,pixels,W*3))return 2;
   FILE*f=fopen(argv[1],"wb");if(!f)return 2;fprintf(f,"P6\n%d %d\n255\n",W,H);fwrite(pixels,3,W*H,f);fclose(f);return 0;
@@ -312,7 +373,7 @@ int main(int argc,char**argv){
   int animate=moving&&!popup&&!cover&&sGetTicks()-last<8000;
   if(!sWaitEventTimeout(&e,scraping?80:animate?125:-1)){if(animate){frame=(frame+1)%1230;draw();}continue;}
   int k=-1;
-  if(e.type==SDL_QUIT)break;
+  if(e.type==SDL_QUIT){fprintf(stderr,"SDL quit event\n");break;}
   if(diagnostic){
    if(e.type==SDL_JOYBUTTONDOWN){
     if(e.jbutton.button==3)diagnostic=0;
@@ -327,12 +388,15 @@ int main(int argc,char**argv){
   if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_EXPOSED)draw();
   if(e.type==SDL_JOYBUTTONDOWN)k=e.jbutton.button;
   if(e.type==SDL_MOUSEMOTION&&!popup){
-   if(ball)dy+=e.motion.yrel;
-   if(dial)dx+=e.motion.xrel;
-   if(abs(dy)>=26){k=dy>0?32:29;dy=0;}
-   else if(abs(dx)>=26){k=dx>0?32:29;dx=0;}
+   if(ball)dy+=invertY?-e.motion.yrel:e.motion.yrel;
+   if(dial)dx+=invertX?-e.motion.xrel:e.motion.xrel;
+   if(abs(dy)>=steps[speed]){k=dy>0?32:29;dy=0;}
+   else if(abs(dx)>=steps[speed]){k=dx>0?32:29;dx=0;}
   }
   if(e.type==SDL_MOUSEWHEEL&&dial&&!popup&&e.wheel.y)k=e.wheel.y>0?29:32;
+  if(e.type==SDL_KEYDOWN&&e.key.keysym.sym>=SDLK_0&&e.key.keysym.sym<=SDLK_9){
+   int v=e.key.keysym.sym-SDLK_0;k=v?20-3*((v-1)/3)+(v-1)%3:23;
+  }
   if(e.type==SDL_KEYDOWN)switch(e.key.keysym.sym){
    case SDLK_y:k=4;break;case SDLK_TAB:k=6;break;case SDLK_RETURN:k=1;break;case SDLK_ESCAPE:k=3;break;case SDLK_x:k=0;break;
    case SDLK_UP:k=29;break;case SDLK_DOWN:k=32;break;case SDLK_LEFT:k=30;break;case SDLK_RIGHT:k=31;break;

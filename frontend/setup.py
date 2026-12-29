@@ -35,7 +35,7 @@ if update:
     if original!=after.read_bytes(): sys.exit('Different installation')
 elif ui.exists() or trigger.exists() or original!=(base/'installed.sh').read_bytes() or original.count(b'# Orbit Go 0.1')!=1:
     sys.exit('Requires unmodified Orbit 0.1 script and unused OrbitUI directory')
-for p in (base/'RetroArch.cfg',sd/'retroarch/assets/font.ttf',sd/'bin/AGSG_CCF_FE/libs/libSDL2_ttf-2.0.so.0'):
+for p in (base/'RetroArch.cfg',sd/'retroarch/assets/font.ttf'):
     if not p.is_file() or not p.stat().st_size: sys.exit(str(p))
 systems=set(re.findall(r'/sdcard/games/([^/*]+)/\*\)',original.decode()))
 extensions=set('zip 7z a26 a52 a78 atr xex lnx nes fds sfc smc gb gbc gba md gen sms gg 32x pce ngp ngc ws wsc col int vec rom z64 adf d64 t64 prg tap z80 chd cue m3u pbp iso wad'.split())
@@ -66,7 +66,7 @@ patched=original.replace(b'# Orbit Go 0.1',hook+b'# Orbit Go 0.1')
 marker=b'#Change the button LEDs'
 if patched.count(marker)!=1:sys.exit('Unsupported control hook')
 patched=patched.replace(marker,b'if [ "$ORBIT_PROFILE" = "yes" ]; then . /sdcard/bin/OrbitUI/profile.sh; fi\n'+marker)
-extras=['scrape.sh','SpaceGrotesk.ttf','OFL.txt','profile.sh','scrape-armhf','cacert.pem']
+extras=['orbit.atlas','scrape.sh','SpaceGrotesk.ttf','OFL.txt','profile.sh','scrape-armhf','cacert.pem']
 for name in extras:
     if not (src/name).is_file():sys.exit('Missing '+name)
 ui.mkdir()

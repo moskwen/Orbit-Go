@@ -38,6 +38,22 @@ orbit_profile() {
             mame2003_libretro.so:4|mame2003_libretro.so:12) /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 22 ;;
         esac
     fi
+    session_file=/sdcard/bin/OrbitUI/session
+    if [ -r "$session_file" ]; then
+        read -r resume token mouse < "$session_file"
+        case "$mouse" in
+          1|2|3) printf 'input_player1_mouse_index = "%s"\ninput_player2_mouse_index = "%s"\n' "$((mouse-1))" "$((mouse-1))" >> "$orbit_extra" ;;
+        esac
+        case "$token" in *[!0-9a-f]*|"") resume=0 ;; esac
+        case "$GAME_LIB" in
+          fceumm_libretro.so|snes9x2005_plus_libretro.so|gambatte_libretro.so|mgba_libretro.so|picodrive_libretro.so|stella2014_libretro.so)
+            state_dir="/sdcard/bin/OrbitUI/sessions/$token"
+            if [ "$resume" = 1 ] && [ "${#token}" = 8 ] && mkdir -p "$state_dir"; then
+                printf 'savestate_directory = "%s"\n' "$state_dir" >> "$orbit_extra"
+                printf 'savestate_auto_save = "true"\nsavestate_auto_load = "true"\nsavestate_thumbnail_enable = "true"\nsort_savestates_enable = "false"\nsort_savestates_by_content_enable = "false"\nsavestates_in_content_dir = "false"\n' >> "$orbit_extra"
+            fi ;;
+        esac
+    fi
     APPEND_CFG="$APPEND_CFG|$orbit_extra"
 }
 orbit_profile

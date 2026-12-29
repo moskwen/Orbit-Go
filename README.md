@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.2 alpha · Native launcher, controls and installation**](frontend/README.md) · Requires Orbit 0.1. Untested on physical hardware.
+[**0.3 alpha · T9, Control Studio and Game Switcher**](frontend/README.md) · Requires Orbit 0.1 or the 0.2 upgrade path. Version 0.2 crashed on the first handheld test. The 0.3 startup changes still need hardware validation.
 
 ![Orbit Go sample library](preview.png)
 
