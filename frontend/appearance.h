@@ -1,0 +1,117 @@
+// Single active font atlas. Each stored row omits transparent margins.
+static int styling,styleRow;
+enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, NSTYLE};
+static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
+static const int limits[NSTYLE]={3,3,5,4,3,2,2};
+static const char*fontFiles[]={"space.font","oxanium.font","barlow.font"};
+static int readPacked(FILE*f){
+ for(int layer=0;layer<(style[SCALE]+1)*3;layer++){
+  for(int n=0;n<228;n++){
+   int w=fgetc(f),h=fgetc(f);
+   if(w<0||w>48||h<0||h>48)return 0;
+   unsigned char*g=atlas[layer%3][n];
+   memset(g,0,2306);g[0]=w;g[1]=h;
+   for(int y=0;y<h;y++){
+    int x=fgetc(f),len=fgetc(f);
+    if(x<0||len<0||x+len>w||fread(g+2+y*48+x,1,len,f)!=(size_t)len)return 0;
+   }
+  }
+ }
+ return 1;
+}
+static int loadFace(void){
+ FILE*f=fopen(fontFiles[style[FACE]],"rb");
+ if(f){int ok=readPacked(f);fclose(f);if(ok)return 1;}
+ style[FACE]=0;style[SCALE]=1;
+ f=fopen("orbit.atlas","rb");if(!f)return 0;
+ int ok=fread(atlas,1,sizeof atlas,f)==sizeof atlas;fclose(f);return ok;
+}
+static void readAppearance(void){
+ FILE*f=fopen("appearance.cfg","r");
+ if(!f){if(!moving)style[SCENE]=0;return;}
+ int vals[NSTYLE],ok=1;
+ for(int i=0;i<NSTYLE;i++)if(fscanf(f,"%d",vals+i)!=1||vals[i]<0||vals[i]>=limits[i]){ok=0;break;}
+ fclose(f);if(ok)memcpy(style,vals,sizeof style);
+ moving=style[SCENE]!=0;
+}
+static int saveAppearance(void){
+ FILE*f=fopen("appearance.tmp","w");if(!f)return 0;
+ for(int i=0;i<NSTYLE;i++)fprintf(f,"%d ",style[i]);
+ int bad=ferror(f);return !fclose(f)&&!bad&&!rename("appearance.tmp","appearance.cfg");
+}
+static void editAppearance(int k){
+ notice="";
+ if(k==3||k==6){
+  if(!saveAppearance()){notice="Falha ao salvar. START cancela.";return;}
+  moving=style[SCENE]!=0;save(2);styling=0;return;
+ }
+ if(k==7){memcpy(style,previous,sizeof style);loadFace();styling=0;return;}
+ if(k==29||k==32){styleRow=(styleRow+(k==29?NSTYLE-1:1))%NSTYLE;return;}
+ if(k==0){int defaults[NSTYLE]={0,1,2,1,1,0,0};memcpy(style,defaults,sizeof style);}
+ else if(k==1||k==30||k==31||k==2||k==5){
+  int n=limits[styleRow];style[styleRow]=(style[styleRow]+(k==30||k==2?n-1:1))%n;
+ }else return;
+ if(k==0||styleRow<=SCALE){
+  int face=style[FACE],scale=style[SCALE];
+  if(!loadFace()||face!=style[FACE]||scale!=style[SCALE])notice="Fonte indisponível";
+ }
+}
+static void glass(int x,int y,int w,int h){
+ sSetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+ sSetRenderDrawColor(r,panel>>16,panel>>8,panel,255-style[GLASS]*51);
+ SDL_Rect q={sx(x),sy(y),sx(w),sy(h)};sRenderFillRect(r,&q);
+ sSetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+}
+static void backdrop(int a){
+ if(!style[SCENE])return;
+ unsigned tick=frame*(1+style[PACE]);
+ for(int i=0;i<48;i++){
+  int t=blend(bg,a,.10f*i/48.f);
+  box(0,124+i*7,800,7,t);
+ }
+ if(style[SCENE]==1||style[SCENE]==2){
+  for(int j=0;j<95;j++){
+   int x=(j*193+tick/(1+j%4))%800,y=(j*j*41+17*j)%347+117;
+   int c=blend(bg,a,.18f+.43f*((tick/2+j*11)%32)/32.f);
+   box(x,y,1+(j%3==0),1+(j%3==0),c);
+   if(j%17==0){box(x-2,y,6,1,c);box(x,y-2,1,6,c);}
+  }
+ }
+ if(style[SCENE]==2){
+  int c=blend(bg,a,.32f);sSetRenderDrawColor(r,c>>16,c>>8,c,255);
+  for(int j=-12;j<=12;j++)sRenderDrawLine(r,512+j*18,311,512+j*110,600);
+  for(int i=0;i<14;i++){
+   float t=((i*32+tick*2)%448)/448.f;
+   box(0,243+224*t*t,800,1,blend(bg,a,.13f+.3f*t));
+  }
+ }else if(style[SCENE]==3){
+  for(int j=0;j<13;j++){
+   int c=blend(bg,a,.18f+j*.016f);sSetRenderDrawColor(r,c>>16,c>>8,c,255);
+   int y=0;
+   for(int x=0;x<=1024;x+=16){
+    int h=357+j*10+76*sinf(x*.006f+tick*.018f+j*.1f)+39*cosf(x*.012f-tick*.025f);
+    if(x)sRenderDrawLine(r,x-16,y,x,h);
+    y=h;
+   }
+  }
+ }
+}
+static void appearanceView(int a){
+ static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia"};
+ static const char*values[][5]={{"Space Grotesk","Oxanium","Barlow"},{"Pequeno","Médio","Grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"}};
+ label(28,91,405,1,a,"Aparência");
+ label(452,91,320,0,muted,"PRÉVIA AO VIVO");
+ glass(26,123,398,290);glass(444,123,330,290);
+ for(int i=0;i<NSTYLE;i++){
+  int y=144+i*41,fg=i==styleRow?bg:white;
+  if(i==styleRow)box(26,y-18,398,36,a);
+  label(39,y,181,1,fg,keys[i]);label(225,y,195,1,i==styleRow?bg:a,values[i][style[i]]);
+ }
+ label(461,151,303,0,a,"BIBLIOTECA     /     03");
+ label(461,200,305,1,white,"Órbita lunar");
+ box(456,225,306,40,a);
+ label(466,245,285,1,bg,"Horizonte azul");
+ label(461,291,303,1,white,"Corrida estelar");
+ label(461,367,306,0,a,!style[SCENE]?"Fundo fixo":style[ENERGY]?"Pausa após 8 s sem uso":"Animação contínua");
+ label(26,445,750,0,muted,*notice?notice:"← → Ajustar     X Padrão     B Salvar     START Cancelar");
+}

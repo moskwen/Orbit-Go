@@ -1,8 +1,8 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.7 alpha · Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
+[**0.8 alpha · Appearance settings, Arcade Explorer, Media Center, LED Studio and 13 themes**](frontend/README.md)
 
-![Neon grid with sample data](frontend/tron.png)
+![Appearance preview](frontend/appearance.png)
 
 ## Orbit Go · 0.1 experimental
 

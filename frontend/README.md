@@ -1,8 +1,22 @@
-# Orbit Go 0.7 alpha · Atari GameStation Go
+# Orbit Go 0.8 alpha · Atari GameStation Go
 
 ![Orbit Go rendered with sample data](../preview.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.7 still needs device validation. Do not flash firmware to try it.
+This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.8 still needs device validation. Do not flash firmware to try it.
+
+## Orbit 0.8 · Aparência
+
+Em um cartão original do Orbit 0.7, na pasta frontend, execute `python3 upgrade08.py /Volumes/atari`. Para voltar aos executáveis antigos, acrescente `--restore`. O backup fica em bin/OrbitUI/backup-0.7. As fontes e preferências permanecem no cartão. Este instalador não altera o boot nem o RetroArch.
+
+Em Ajustes → Aparência, use cima e baixo para navegar, esquerda e direita ou L/R para ajustar. A avança. X repõe os padrões na prévia, B salva e START cancela. As preferências ficam em appearance.cfg.
+
+- Escolha Space Grotesk, Oxanium ou Barlow Semi Condensed, três tamanhos e reforço do traço. Apenas uma combinação fica na memória por vez.
+- Transparência dos painéis de 0 a 80% em passos de 20%. O texto e a seleção continuam opacos.
+- Fundo fixo, estrelas, grade neon ou ondas, com três velocidades. A animação continua com capa ou vídeo na tela. Economia pausa o fundo após oito segundos de inatividade fora da prévia.
+
+![Aparência no tema TRON](appearance.png)
+
+Para gerar os arquivos .font, compile atlas.c no macOS e execute `./atlas fonte.ttf saida.font` com SpaceGrotesk.ttf, [Oxanium](https://github.com/google/fonts/tree/main/ofl/oxanium) ou [Barlow Semi Condensed SemiBold](https://github.com/google/fonts/tree/main/ofl/barlowsemicondensed). Mantenha os arquivos OFL de cada fonte junto à distribuição. O arquivo orbit.atlas é a reserva.
 
 ## Orbit 0.7
 

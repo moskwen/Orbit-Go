@@ -9,10 +9,11 @@
 #include <sys/wait.h>
 #include <signal.h>
 #include <sys/stat.h>
-#define API(X) X(Init) X(CreateWindow) X(CreateRenderer) X(RenderSetLogicalSize) X(SetRenderDrawColor) X(RenderFillRect) X(RenderClear) X(RenderPresent) X(CreateTextureFromSurface) X(RenderCopy) X(FreeSurface) X(DestroyTexture) X(WaitEventTimeout) X(GetTicks) X(CreateRGBSurfaceFrom) X(NumJoysticks) X(JoystickOpen) X(Quit) X(GetError) X(RenderReadPixels) X(ShowCursor)
+#define API(X) X(Init) X(CreateWindow) X(CreateRenderer) X(RenderSetLogicalSize) X(SetRenderDrawColor) X(RenderFillRect) X(RenderDrawLine) X(SetRenderDrawBlendMode) X(RenderClear) X(RenderPresent) X(CreateTextureFromSurface) X(RenderCopy) X(FreeSurface) X(DestroyTexture) X(WaitEventTimeout) X(GetTicks) X(CreateRGBSurfaceFrom) X(NumJoysticks) X(JoystickOpen) X(Quit) X(GetError) X(RenderReadPixels) X(ShowCursor)
 #define DECL(n) static __typeof__(&SDL_##n) s##n;
 API(DECL)
 static SDL_Renderer *r;
+static int strong;
 static unsigned char atlas[3][228][2306];
 static const int W=1024,H=600;
 static int skin,tab,sys=-1,pos,top,count,total,systems,nfav,nrecent;
@@ -26,7 +27,7 @@ static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
 static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
-static char *options[]={"RetroArch clássico","Tema","Fundo animado","Trackball","Spinner","Arcade Explorer","LED Studio","RetroAchievements","RetroArch Net","Sair para o Atari"};
+static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","RetroAchievements","RetroArch Net","Sair para o Atari"};
 static int diagnostic,testing,netAvailable;
 static pid_t scraping;
 static char sample[100]="Pressione um botão ou mova um controle";
@@ -149,12 +150,21 @@ static void label(int x,int y,int max,int size,int c,const char*t){
   unsigned n=codepoint(&t);
   if(n>255)n=n==8592?256:n==8594?257:n==8230?258:n==8217?259:'?';
   if(n<32)n='?';
+  if(n==256||n==257){
+   int radius=6+size;
+   for(int j=-radius;j<=radius;j++){
+    int d=n==256?abs(j):2*radius-abs(j);
+    for(int i=0;i<=2*radius&&w+i<max;i++)
+     if(!j||j==1||i==d||i==d+1)pixels[(24+j)*max+w+i]=(uint32_t)c|0xff000000u;
+   }
+   w+=2*radius+4;continue;
+  }
   unsigned char*g=atlas[size][n-32];
   int gw=g[0]>48?48:g[0],gh=g[1]>48?48:g[1];
   for(int v=0;v<gh;v++)for(int u=0;u<gw&&w+u<max;u++){
    int at=2+v*48+u;
    unsigned alpha=g[at];
-   if(u)alpha+=(255-alpha)*g[at-1]/440;
+   if(u)alpha+=(255-alpha)*g[at-1]/(strong?255:440);
    pixels[(v+(48-gh)/2)*max+w+u]=(uint32_t)c|(alpha<<24);
   }
   w+=gw;
@@ -230,20 +240,22 @@ static void showcover(int id){
 #include "studio.h"
 #include "planet.h"
 #include "dashboard.h"
+#include "appearance.h"
 static void draw(void){
- int a=accents[skin];char b[100];
- bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);
+ int a=accents[skin];char b[100];strong=style[WEIGHT];
+ bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
  for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
- label(60,33,112,2,white,"ORBIT");label(145,33,60,2,a,"GO");
+ label(60,33,93,2,white,"ORBIT");label(155,33,60,2,a,"GO");
  snprintf(b,sizeof b,"%d SISTEMAS     /     %d JOGOS",systems,total);
  label(220,33,270,0,muted,b);statusBar(a);
  box(26,62,748,1,0x334054);
+ if(styling){appearanceView(a);sRenderPresent(r);return;}
  if(searching){
   label(28,91,234,2,a,*digits?digits:"Busca T9");
   label(273,91,501,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
  }
  else for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,i==2?149:i==1?97:90,3,a);}
- box(429,129,346,280,panel);
+ glass(429,129,346,280);glass(26,129,382,280);
  int featured=-1;
  if(count&&!list()&&tab==0){
   for(int j=0;j<total;j++)if(games[j].system==pos){featured=j;break;}
@@ -268,7 +280,8 @@ static void draw(void){
   if(tab==2){char path[600];snprintf(b,sizeof b,"%s",games[id].resume&&checkpoint(&games[id],path,sizeof path)?"SALVO":"ABRIR");}
   else if(tab==3&&netAvailable&&i==8)snprintf(b,sizeof b,"ONLINE");
   else if(tab==3&&i==1)snprintf(b,sizeof b,"%s",themes[skin]);
-  else if(tab==3&&i>=2&&i<=4)snprintf(b,sizeof b,"%s",yesno(i==2?moving:i==3?ball:dial));
+  else if(tab==3&&i==2)snprintf(b,sizeof b,"Editar");
+  else if(tab==3&&i>=3&&i<=4)snprintf(b,sizeof b,"%s",yesno(i==2?moving:i==3?ball:dial));
   else if(tab==0&&sys<0&&!filter)snprintf(b,sizeof b,"%d",sizes[i]);
   else if(list()&&games[id].fav)snprintf(b,sizeof b,"FAV");
   if(*b)label(321,y+21,76,0,i==pos?bg:a,b);
@@ -290,6 +303,7 @@ static void draw(void){
  sRenderPresent(r);
 }
 static int action(int k){
+ if(styling){editAppearance(k);return 0;}
  if(k==8)k=2;
  if(k==9)k=5;
  if(k==13)k=6;
@@ -353,7 +367,7 @@ static int action(int k){
   if(k==2||k==5){pos=(pos+(k==2?-1:1)*(list()&&count>10?10:5)+count)%count;}
   if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;if(!save(0))return 2;}
   if(k==1){
-   if(tab==3){if(pos>=5&&pos<=7){page=pos-4;cursor=page==2?led:0;notice="";return 0;}if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%13;if(pos==2)moving=!moving;if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:pos==8&&netAvailable?45:1;}}
+   if(tab==3){if(pos>=5&&pos<=7){page=pos-4;cursor=page==2?led:0;notice="";return 0;}if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%13;if(pos==2){styling=1;styleRow=0;notice="";memcpy(previous,style,sizeof style);return 0;}if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:pos==8&&netAvailable?45:1;}}
    else if(sys<0&&!tab&&!filter&&!searching){sys=pos;pos=top=0;}
    else{
     int id=rows[pos],j=0;while(j<nrecent&&recent[j]!=id)j++;
@@ -379,12 +393,12 @@ static int action(int k){
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
  setvbuf(stderr,NULL,_IONBF,0);
- videoOff=!access("video.off",F_OK);fprintf(stderr,"Orbit 0.7 init\n");
+ videoOff=!access("video.off",F_OK);fprintf(stderr,"Orbit 0.8 init\n");
  netAvailable=access("../OrbitNet/net.sh",R_OK)==0;
  led=sensor("lights");if(led<0||led>4)led=0;readTuning();
  if(load()){perror("index.tsv");return 2;}
  fprintf(stderr,"index: %d games, %d systems\n",total,systems);
- rebuild();
+ readAppearance();rebuild();
  if(argc==2&&!strcmp(argv[1],"--probe"))return 0;
  if(argc==3&&!strcmp(argv[1],"--test")){testing=1;
   for(char*p=argv[2];*p;p++){int k=*p>='0'&&*p<='9'?(*p=='0'?23:20-3*((*p-'1')/3)+(*p-'1')%3):*p=='<'?2:*p=='>'?5:*p=='w'?7:*p=='y'?4:*p=='s'?6:*p=='a'?1:*p=='x'?0:*p=='b'?3:*p=='r'?31:*p=='l'?30:*p=='d'?32:29;int v=action(k);if(v)return v;}
@@ -401,8 +415,7 @@ int main(int argc,char**argv){
  if(!h){fprintf(stderr,"SDL2 unavailable\n");return 2;}
 #define LINK(n) s##n=sym(h,"SDL_"#n);
  API(LINK)
- FILE*af=fopen("orbit.atlas","rb");
- if(!af||fread(atlas,1,sizeof atlas,af)!=sizeof atlas){fprintf(stderr,"invalid font atlas\n");return 2;}fclose(af);
+ if(!loadFace())return 2;
  fprintf(stderr,"SDL init\n");
  if(sInit(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK)){fprintf(stderr,"init: %s\n",sGetError());return 2;}
  int preview=argc>1;
@@ -423,6 +436,7 @@ int main(int argc,char**argv){
  if(preview&&argc==3&&total){
   sys=0;tab=filter=pos=top=0;rebuild();
   if(!strcmp(argv[2],"tron")||!strcmp(argv[2],"clip"))skin=3;
+  if(!strcmp(argv[2],"appearance")||!strcmp(argv[2],"appearance2")){skin=3;styling=1;styleRow=3;frame=!strcmp(argv[2],"appearance")?38:48;}
   if(!strcmp(argv[2],"media"))page=5;
   if(!strcmp(argv[2],"studio")){popup=1;choice=2;games[0].control=4;games[0].flip=1;games[0].rotate=1;}
   if(!strcmp(argv[2],"t9")){action(19);action(21);action(14);action(17);action(19);}
@@ -440,7 +454,7 @@ int main(int argc,char**argv){
   FILE*f=fopen(argv[1],"wb");if(!f)return 2;fprintf(f,"P6\n%d %d\n255\n",W,H);fwrite(pixels,3,W*H,f);fclose(f);return 0;
  }
  SDL_Event e;int result=0;
- Uint32 last=sGetTicks();int dx=0,dy=0;
+ Uint32 last=sGetTicks(),nextFrame=last;int dx=0,dy=0;
  while(1){
   if(scraping>0){
    int st=0;pid_t done=waitpid(scraping,&st,WNOHANG);
@@ -451,8 +465,19 @@ int main(int argc,char**argv){
     if(batch&&code==0)updateProgress();scraping=0;coverid=-2;draw();
    }
   }
-  int animate=!page&&!popup&&(stream>=0||*clipName||movie||(moving&&!cover&&sGetTicks()-last<8000));
-  if(!sWaitEventTimeout(&e,scraping?300:animate?(stream>=0?(amount?3:80):110):10000)){if(!animate&&!scraping)draw();if(scraping&&batch){updateProgress();draw();}if(animate){frame=(frame+1)%1230;draw();}continue;}
+  Uint32 now=sGetTicks();
+  int animate=!page&&!popup&&!diagnostic&&(stream>=0||*clipName||movie||(style[SCENE]&&(!style[ENERGY]||styling||now-last<8000)));
+  if(animate&&SDL_TICKS_PASSED(now,nextFrame)){
+   if(style[SCENE]&&(!style[ENERGY]||styling||now-last<8000))frame=(now/100)%100000;
+   nextFrame=now+(stream>=0?(amount?4:82):110);draw();
+  }
+  now=sGetTicks();
+  int wait=animate?(SDL_TICKS_PASSED(now,nextFrame)?1:(int)(nextFrame-now)):10000;
+  if(!sWaitEventTimeout(&e,scraping?300:wait)){
+   if(!animate&&!scraping)draw();
+   if(scraping&&batch){updateProgress();draw();}
+   continue;
+  }
   int k=-1;
   if(e.type==SDL_JOYDEVICEADDED){sJoystickOpen(e.jdevice.which);continue;}
   if(e.type==SDL_QUIT){fprintf(stderr,"SDL quit event\n");break;}
