@@ -77,11 +77,12 @@ static void localArt(Game*g){
 }
 static void renderArt(void){
  if(!popup&&!mediaPaused)tickClip();
- if(videoFrame){SDL_Rect dst={648,167,344,258};sRenderCopy(r,videoFrame,NULL,&dst);}
+ if(videoFrame){SDL_Rect dst={648+artOffset,167,344,258};sRenderCopy(r,videoFrame,NULL,&dst);}
  if(!cover)return;
  int w=videoFrame?98:336,h=videoFrame?124:282;
  if(artW*h>artH*w)h=w*artH/artW;else w=h*artW/artH;
  SDL_Rect dst={videoFrame?562+(98-w)/2:574+(416-w)/2,videoFrame?425-h:166+(282-h)/2,w,h};
+ dst.x+=artOffset;
  if(videoFrame){SDL_Rect edge={dst.x-3,dst.y-3,w+6,h+6};sSetRenderDrawColor(r,8,12,20,255);sRenderFillRect(r,&edge);}
  sRenderCopy(r,cover,NULL,&dst);
 }

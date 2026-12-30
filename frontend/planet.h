@@ -56,12 +56,12 @@ static void planet(int a){
   art=surface?sCreateTextureFromSurface(r,surface):NULL;
   if(surface)sFreeSurface(surface);free(pixels);
  }
- SDL_Rect dst={626,195,290,208};
+ SDL_Rect dst={626+artOffset,195,290,208};
  if(art)sRenderCopy(r,art,NULL,&dst);
  for(int j=0;j<62;j++){
   int x=(j*131+frame/(1+j%4))%282-141,y=(j*j*59+19*j)%196-98;
   if(x*x+y*y<5300)continue;
-  SDL_Rect s={771+x,299+y,1+j%2,1+j%2};
+  SDL_Rect s={771+artOffset+x,299+y,1+j%2,1+j%2};
   sSetRenderDrawColor(r,132+j%120,168+j%80,209+j%42,255);sRenderFillRect(r,&s);
   if(j%13==1){s.x-=2;s.w=6;sRenderFillRect(r,&s);s.x+=2;s.y-=2;s.w=2;s.h=6;sRenderFillRect(r,&s);}
  }

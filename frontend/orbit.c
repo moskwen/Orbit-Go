@@ -281,7 +281,7 @@ static void playFrame(void){
  }
  due=sGetTicks()+125;
 }
-static int mediaPaused;
+static int mediaPaused,artOffset;
 #include "localmedia.h"
 static void showcover(int id){
  if(coverid!=id||coverTab!=tab){coverTab=tab;
@@ -323,10 +323,60 @@ static void showcover(int id){
 #include "appearance.h"
 #include "dashboard.h"
 #include "wheel.h"
+static void alternateList(int a){
+ int layout=style[LAYOUT],id=rows[pos];char line[100];
+ if(layout==2){
+  glass(26,129,748,280);
+  int cols=2,lines=visible/2;if(lines<1)lines=1;
+  int start=(pos/(lines*cols))*(lines*cols);
+  for(int i=start;i<count&&i<start+lines*cols;i++){
+   int x=30+(i-start)%cols*373,y=133+(i-start)/cols*(272/lines),h=272/lines;
+   box(x,y,365,h-3,i==pos?a:panel);
+   label(x+10,y+h/2,338,1,i==pos?bg:white,games[rows[i]].name);
+  }
+  showcover(-1);return;
+ }
+ if(layout==3){
+  glass(26,129,748,280);showcover(-1);
+  int start=top;
+  for(int i=start;i<count&&i<start+visible;i++){
+   int h=280/visible,y=129+(i-start)*h;
+   if(i==pos)box(26,y,748,h-1,a);
+   label(42,y+h/2,500,1,i==pos?bg:white,games[rows[i]].name);
+   label(570,y+h/2,185,0,i==pos?bg:muted,names[games[rows[i]].system]);
+  }
+  return;
+ }
+ int left=layout==1,cinema=layout==4;
+ glass(left?392:26,129,left?382:382,280);
+ glass(left?26:429,129,left?346:346,280);
+ artOffset=left?-516:0;mediaPaused=page||diagnostic;showcover(id);
+ if(!cover&&!videoFrame)planet(a);
+ artOffset=0;
+ int x=left?392:26,step=280/visible;
+ for(int i=top;i<count&&i<top+visible;i++){
+  int y=129+(i-top)*step;
+  if(i==pos)box(x,y,382,step-1,a);
+  else box(x+10,y+step-1,360,1,panel);
+  label(x+14,y+step/2,350,1,i==pos?bg:white,games[rows[i]].name);
+ }
+ snprintf(line,sizeof line,"%s  /  %d",names[games[id].system],pos+1);
+ label(left?40:445,390,310,1,a,line);
+ if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
+ if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
+ if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
+ if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
+ if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
+}
 static void draw(void){
  int a=accents[skin];char b[100];strong=style[WEIGHT];
  visible=(int[]){11,10,9,12,8}[style[SCALE]];
  percent=(int[]){100,100,100,90,110}[style[SCALE]];
+ if(style[LAYOUT]==4&&list())visible=5;
+ if(style[LAYOUT]==4&&list())visible=5;
+ if(style[LAYOUT]==4&&list())visible=5;
+ if(style[LAYOUT]==4&&list())visible=5;
+ if(style[LAYOUT]==4&&list())visible=5;
  faceKey=style[FACE]*5+style[SCALE];scrollList();
  bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
  for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
@@ -340,6 +390,10 @@ static void draw(void){
   label(273,91,501,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
  }
  else for(int i=0;i<4;i++){int x=30+i*191;label(x,90,170,1,i==tab?a:muted,tabs[i]);if(i==tab)box(x,109,i==2?149:i==1?97:90,3,a);}
+ if(style[LAYOUT]&&list()&&count&&!searching&&tab!=3){
+  alternateList(a);
+ }else{
+ artOffset=0;
  glass(429,129,346,280);glass(26,129,382,280);
  int featured=-1;
  if(count&&!list()&&tab==0){
@@ -376,6 +430,7 @@ static void draw(void){
   if(tab==0&&!list()&&i==pos){for(int k=0;k<5;k++){box(390+k,mid-4+k,2,2,bg);box(390+k,mid+4-k,2,2,bg);}}
  }
  if(!carousel&&count>visible){box(414,129,3,278,panel);box(414,129+pos*252/(count-1),3,26,a);}
+ }
  box(26,425,748,1,0x334054);
  label(28,446,640,0,muted,searching?"A Jogar    B Apagar    X Limpar    SELECT Opções":tab==2?"A Abrir / retomar    SELECT Control Studio    B Voltar":tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    X Favoritar    MENU Opções    SELECT Perfil    L/R Página":tab==0?"A Abrir    X Busca    Y Filtro    MENU Vista    SELECT Ajustes":"A Escolher    B Voltar    ← → Seções");
  snprintf(b,sizeof b,"%d / %d",count?pos+1:0,count);label(667,446,124,0,a,b);
@@ -585,9 +640,9 @@ int main(int argc,char**argv){
    }
   }
   Uint32 now=sGetTicks();
-  int animate=!page&&!popup&&!diagnostic&&(stream>=0||*clipName||movie||(style[SCENE]&&style[SCENE]<7&&(!style[ENERGY]||styling||now-last<8000)));
+  int animate=!page&&!popup&&!diagnostic&&(stream>=0||*clipName||movie||(style[SCENE]&&(style[SCENE]<7||style[SCENE]>=10)&&(!style[ENERGY]||styling||now-last<8000)));
   if(animate&&SDL_TICKS_PASSED(now,nextFrame)){
-   if(style[SCENE]&&style[SCENE]<7&&(!style[ENERGY]||styling||now-last<8000))frame=(now/100)%100000;
+   if(style[SCENE]&&(style[SCENE]<7||style[SCENE]>=10)&&(!style[ENERGY]||styling||now-last<8000))frame=(now/100)%100000;
    nextFrame=now+(stream>=0?(amount?4:82):110);draw();
   }
   now=sGetTicks();

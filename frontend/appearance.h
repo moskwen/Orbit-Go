@@ -1,9 +1,9 @@
 // Single active font atlas. Each stored row omits transparent margins.
 static int styling,styleRow;
-enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, NSTYLE};
+enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, LAYOUT, NSTYLE};
 static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
-static const int limits[NSTYLE]={18,5,5,10,3,2,2,3};
-static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font","anton.font","jersey10.font","quantico.font","russoone.font","tomorrow.font","vt323.font"};
+static const int limits[NSTYLE]={23,5,5,16,3,2,2,3,5};
+static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font","anton.font","jersey10.font","quantico.font","russoone.font","tomorrow.font","vt323.font","bangers.font","pressstart2p.font","silkscreen.font","electrolize.font","cousine.font"};
 static int readPacked(FILE*f){
  for(int layer=0;layer<((int[]){1,2,3,1,3}[style[SCALE]])*3;layer++){
   for(int n=0;n<228;n++){
@@ -30,7 +30,7 @@ static void readAppearance(void){
  FILE*f=fopen("appearance.cfg","r");
  if(!f){if(!moving)style[SCENE]=0;return;}
  int vals[NSTYLE]={0},ok=1;
- for(int i=0;i<NSTYLE;i++){int rc=fscanf(f,"%d",vals+i);if(i==STATUSMODE&&rc==EOF)break;if(rc!=1||vals[i]<0||vals[i]>=limits[i]){ok=0;break;}}
+ for(int i=0;i<NSTYLE;i++){int rc=fscanf(f,"%d",vals+i);if(i>=STATUSMODE&&rc==EOF)break;if(rc!=1||vals[i]<0||vals[i]>=limits[i]){ok=0;break;}}
  fclose(f);if(ok)memcpy(style,vals,sizeof style);
  moving=style[SCENE]!=0;
 }
@@ -98,6 +98,34 @@ static void backdrop(int a){
    box(x,y,65,1,c);box(x+65,y,1,28,c);box(x+63,y+26,5,5,c);
   }
  }
+ if(scene>=10){
+  for(int j=0;j<24;j++){
+   int x=0,y=0,c=blend(bg,a,.18f+.15f*(j%4)/4.f);
+   sSetRenderDrawColor(r,c>>16,c>>8,c,255);
+   if(scene==10||scene==12){
+    int rad=12+((j*7+tick)%210);
+    if(scene==12&&j%3)continue;
+    for(int k=0;k<16;k++){
+     float u=k*.392699f,v=(k+1)*.392699f;
+     sRenderDrawLine(r,512+rad*cosf(u),345+rad*.55f*sinf(u),512+rad*cosf(v),345+rad*.55f*sinf(v));
+    }
+   }else if(scene==11){
+    int h=8+65*(1+sinf(j*.7f+tick*.10f));
+    box(j*16,410-h,6,h,c);
+   }else if(scene==13){
+    y=300+38*sinf(j*.12f+tick*.045f);
+    for(int k=1;k<7;k++)box(j*17,y+k*15,13,1,c);
+   }else if(scene==14){
+    x=(j*173)%790;y=125+(j*83)%270;
+    if(j%3==0)box(x,y,4,4,c);
+    box(x,y,1,1,c);box(x+sin(tick*.03+j)*8,y+cos(tick*.03+j)*8,2,2,c);
+    if(j<47) sRenderDrawLine(r,sx(x),sy(y),sx(((j+1)*173)%790),sy(125+((j+1)*83)%270));
+   }else{
+    int y2=145+((j*11+tick*3)%250);
+    box(15*j,y2,10,2,c);box(15*j,y2+5,6,1,c);
+   }
+  }
+ }
  if(style[SCENE]==1||style[SCENE]==2){
   for(int j=0;j<95;j++){
    int x=(j*193+tick/(1+j%4))%800,y=(j*j*41+17*j)%347+117;
@@ -126,13 +154,13 @@ static void backdrop(int a){
  }
 }
 static void appearanceView(int a){
- static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores"};
- static const char*values[][18]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"}};
+ static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores","Layout"};
+ static const char*values[][23]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323","Bangers","Press Start 2P","Silkscreen","Electrolize","Cousine"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito","Órbita","Pulso","Radar","Marés","Constelação","Sinal"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"},{"Dividido","Arte à esquerda","Cartões","Lista ampla","Cinema"}};
  label(28,91,405,1,a,"Aparência");
  label(452,91,320,0,muted,"PRÉVIA AO VIVO");
  glass(26,123,398,290);glass(444,123,330,290);
  for(int i=0;i<NSTYLE;i++){
-  int y=142+i*36,fg=i==styleRow?bg:white;
+  int y=140+i*31,fg=i==styleRow?bg:white;
   if(i==styleRow)box(26,y-16,398,32,a);
   label(39,y,181,1,fg,keys[i]);label(225,y,195,1,i==styleRow?bg:a,values[i][style[i]]);
  }
@@ -141,6 +169,6 @@ static void appearanceView(int a){
  box(456,225,306,40,a);
  label(466,245,285,1,bg,"Horizonte azul");
  label(461,291,303,1,white,"Corrida estelar");
- label(461,367,306,0,a,(!style[SCENE]||style[SCENE]>=7)?"Fundo fixo":style[ENERGY]?"Pausa após 8 s sem uso":"Animação contínua");
+ label(461,367,306,0,a,(!style[SCENE]||style[SCENE]==7||style[SCENE]==8||style[SCENE]==9)?"Fundo fixo":style[ENERGY]?"Pausa após 8 s sem uso":"Animação contínua");
  label(26,445,750,0,muted,*notice?notice:"← → Ajustar     X Padrão     B Salvar     START Cancelar");
 }

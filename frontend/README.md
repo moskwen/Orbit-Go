@@ -1,13 +1,16 @@
-# Orbit Go 0.12 alpha · Atari GameStation Go
+# Orbit Go 0.13 alpha · Atari GameStation Go
 
-![Compact library with sample data](dense.png)
+Aparência oferece 23 fontes, 16 fundos e cinco layouts para a biblioteca. Escolha em Ajustes → Aparência e salve com B. Os layouts incluem dividido, arte à esquerda, cartões, lista ampla e cinema. Nos cartões, selecione um jogo para abrir a prévia pelo Media Center. O cinema reserva mais altura por item. As animações novas incluem Órbita, Pulso, Radar, Marés, Constelação e Sinal. O modo econômico pausa animações após oito segundos sem uso.
+
+A interface foi testada no Mac. A validação na tela e nos controles do console continua pendente. Para atualizar um cartão com a 0.12, execute `python3 upgrade13.py /Volumes/atari`. Use `--restore` para voltar aos arquivos anteriores. O firmware, os jogos e os saves são preservados.
+
 ![ARMv7 catalog](cores.png)
 
 Em Ajustes → Catálogo de cores, consulte 204 entradas do [índice ARMv7 da comunidade](https://zoltanvb.github.io/armv7-hf-neon/.index-extended) mesmo offline. A baixa um core ausente para o RetroArch Net. L/R navega por páginas. O download exige rede e relógio correto. O Orbit confere o nome, o CRC do índice e o cabeçalho ARM de 32 bits antes de instalar. Arquivos existentes são preservados. Se o servidor trocar um arquivo, esta edição recusa o CRC novo. Use o atualizador do RetroArch Net para versões posteriores. A disponibilidade de cada build não garante desempenho ou compatibilidade com o GameStation Go. [Discussão no AtariAge](https://forums.atariage.com/topic/392066-nes-zapper-support-for-gamestation-go/).
 
 No perfil Net existente, confira libretro_info_path apontando para /mnt/sdcard/bin/OrbitNet/info e core_updater_show_experimental_cores ativado. O gerador já inclui esses ajustes. O instalador abaixo conserva a configuração existente. O RetroArch clássico permanece separado. A inicialização direta depende do [patch de boot do firmware](https://forums.atariage.com/topic/389461-manual-firmware-patching-guide-atari-gamestation-go/).
 
-Aparência oferece 18 fontes, cinco tamanhos e dez fundos. A lista mostra de 8 a 12 linhas. Só uma fonte fica ativa. O cache comporta 48 texturas de texto. Os novos atlas foram gerados com atlas.c a partir de [Google Fonts](https://github.com/google/fonts), com as licenças OFL incluídas. Imagens de teste geradas no Mac. Validação no console pendente.
+Aparência oferece 23 fontes, cinco tamanhos e 16 fundos. A lista mostra de 8 a 12 linhas. Só uma fonte fica ativa. O cache comporta 48 texturas de texto. Os novos atlas foram gerados com atlas.c a partir de [Google Fonts](https://github.com/google/fonts), com as licenças OFL incluídas. Imagens de teste geradas no Mac. Validação no console pendente.
 
 Crie Games/Pinball e Games/Ports se necessário. Pinball reúne os títulos marcados e Balls of Steel. Na pasta Pinball, ZIP e DOSZ usam DOSBox Pure. NES, GB, GBC, GBA, SFC, SMC, MD e GEN usam o core do console correspondente. As exceções de arcade pbaction.zip, pbactio2.zip, pinbo.zip e pinbos.zip usam [MAME 2000](https://github.com/libretro/mame2000-libretro) no Net quando instalado e MAME 2003 nos demais casos. Use conjuntos correspondentes ao core selecionado (0.37b5 para MAME 2000). Mesas VPX não estão incluídas. Ports reúne Doom, os pacotes Wolfenstein_3D com VSWAP e arquivos WAD, DOSZ e dados de ECWolf (WL1, WL6, SDM e SOD) em Games/Ports. Use apenas o arquivo de entrada de cada conjunto nessa pasta. Jogos podem precisar de arquivos adicionais. O launcher não executa scripts de PortMaster.
 
