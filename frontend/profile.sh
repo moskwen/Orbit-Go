@@ -3,7 +3,8 @@ if [ "$ORBIT_ENGINE" = fbneo ]; then
     GAME_LIB=fbneo_libretro.so
     /mnt/sdcard/bin/gsgparm -0 all -1 A,B,X,Y,dpad,L1,R1,1,3,4,5 -k 18
 fi
-case "$(printf '%s' "$4" | tr '[:upper:]' '[:lower:]')" in
+orbit_path=$(printf '%s' "$4" | tr '[:upper:]' '[:lower:]')
+case "$orbit_path" in
     /sdcard/games/pinball/*|/sdcard/games/ports/*)
         case "$(printf '%s' "${4##*.}" | tr '[:upper:]' '[:lower:]')" in
             dosz|zip) GAME_LIB=dosbox_pure_libretro.so ;;
@@ -14,6 +15,13 @@ case "$(printf '%s' "$4" | tr '[:upper:]' '[:lower:]')" in
             md|gen) GAME_LIB=genesis_plus_gx_libretro.so ;;
             wad) GAME_LIB=prboom_libretro.so ;;
             wl1|wl6|sod|sdm) GAME_LIB=ecwolf_libretro.so ;;
+        esac
+        case "$orbit_path" in
+            /sdcard/games/pinball/pbaction.zip|/sdcard/games/pinball/pbactio2.zip|/sdcard/games/pinball/pinbo.zip|/sdcard/games/pinball/pinbos.zip)
+                GAME_LIB=mame2003_libretro.so
+                if [ ! -e /sdcard/bin/OrbitUI/classic.mode ] && [ -s /sdcard/bin/OrbitNet/cores/mame2000_libretro.so ]; then
+                    GAME_LIB=mame2000_libretro.so
+                fi ;;
         esac
         /mnt/sdcard/bin/gsgparm -0 all -1 A,B,X,Y,dpad,L1,R1,0 -k 18
         ;;

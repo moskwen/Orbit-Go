@@ -78,3 +78,14 @@ with TemporaryDirectory() as tmp:
     run('mab','0 0 2 0')
     run('syddb','0 0 2 0')
     print('OK: system view, sort persistence, random selection, info and options')
+
+with TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    cores=root/'bin/OrbitNet/cores'
+    cores.mkdir(parents=True)
+    (cores/'mame2000_libretro.so').write_bytes(b'mock')
+    routing=(src/'profile.sh').read_text().split('orbit_profile()')[0].replace('/mnt/sdcard/bin/gsgparm','true').replace('/sdcard/bin/',tmp+'/bin/')
+    for path,core in [('Pinball/PBACTION.ZIP','mame2000'),('Pinball/test.zip','dosbox_pure'),('Pinball/table.nes','fceumm'),('Ports/game.wad','prboom'),('Ports/VSWAP.WL1','ecwolf')]:
+        result=sp.check_output(['sh','-c',routing+'\necho "$GAME_LIB"','sh','','','','/sdcard/Games/'+path],text=True)
+        assert result.strip()==core+'_libretro.so',result
+    print('OK: Pinball and Ports routing')
