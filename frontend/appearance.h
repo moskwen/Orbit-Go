@@ -2,10 +2,10 @@
 static int styling,styleRow;
 enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, NSTYLE};
 static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
-static const int limits[NSTYLE]={12,3,5,4,3,2,2,3};
-static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font"};
+static const int limits[NSTYLE]={18,5,5,10,3,2,2,3};
+static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font","anton.font","jersey10.font","quantico.font","russoone.font","tomorrow.font","vt323.font"};
 static int readPacked(FILE*f){
- for(int layer=0;layer<(style[SCALE]+1)*3;layer++){
+ for(int layer=0;layer<((int[]){1,2,3,1,3}[style[SCALE]])*3;layer++){
   for(int n=0;n<228;n++){
    int w=fgetc(f),h=fgetc(f);
    if(w<0||w>48||h<0||h>48)return 0;
@@ -69,6 +69,35 @@ static void backdrop(int a){
   int t=blend(bg,a,.10f*i/48.f);
   box(0,124+i*7,800,7,t);
  }
+ int scene=style[SCENE];
+ if(scene==4||scene==7){
+  for(int x=0;x<800;x+=5){
+   float phase=scene==4?tick*.021f:0;
+   int y=265+58*sinf(x*.017f+phase)+28*sinf(x*.039f-phase);
+   if(scene==7)box(x,y,5,425-y,blend(bg,a,.22f));
+   else for(int j=0;j<8;j++)box(x,y+j*15,5,15,blend(bg,a,.04f*(8-j)));
+   int ridge=350+40*cosf(x*.023f+phase);
+   box(x,ridge,5,425-ridge,blend(bg,a,.09f));
+  }
+ }else if(scene==5||scene==6){
+  for(int j=0;j<85;j++){
+   int t=(tick*(1+j%3)+j*43)%300;
+   int x=scene==5?j*193%800:400+(j*193%800-400)*t/300;
+   int y=scene==5?123+t:273+(j*137%300-150)*t/300;
+   box(x,y,2,scene==5?8+j%16:2+t/85,blend(bg,a,.16f+.38f*t/300));
+  }
+ }else if(scene==8){
+  for(int y=-88;y<=88;y++){
+   int w=sqrtf(7744-y*y);
+   if(y<0||y%9>2)box(400-w,237+y,2*w,1,blend(bg,0xff8855,.58f-y*.003f));
+  }
+  for(int j=0;j<100;j++){int h=13+j*73%91;box(j*8,425-h,8,h,blend(bg,a,.12f));}
+ }else if(scene==9){
+  for(int j=0;j<46;j++){
+   int x=j*181%721,y=130+j*97%260,c=blend(bg,a,.32f);
+   box(x,y,65,1,c);box(x+65,y,1,28,c);box(x+63,y+26,5,5,c);
+  }
+ }
  if(style[SCENE]==1||style[SCENE]==2){
   for(int j=0;j<95;j++){
    int x=(j*193+tick/(1+j%4))%800,y=(j*j*41+17*j)%347+117;
@@ -98,7 +127,7 @@ static void backdrop(int a){
 }
 static void appearanceView(int a){
  static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores"};
- static const char*values[][12]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2"},{"Pequeno","Médio","Grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"}};
+ static const char*values[][18]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"}};
  label(28,91,405,1,a,"Aparência");
  label(452,91,320,0,muted,"PRÉVIA AO VIVO");
  glass(26,123,398,290);glass(444,123,330,290);
@@ -112,6 +141,6 @@ static void appearanceView(int a){
  box(456,225,306,40,a);
  label(466,245,285,1,bg,"Horizonte azul");
  label(461,291,303,1,white,"Corrida estelar");
- label(461,367,306,0,a,!style[SCENE]?"Fundo fixo":style[ENERGY]?"Pausa após 8 s sem uso":"Animação contínua");
+ label(461,367,306,0,a,(!style[SCENE]||style[SCENE]>=7)?"Fundo fixo":style[ENERGY]?"Pausa após 8 s sem uso":"Animação contínua");
  label(26,445,750,0,muted,*notice?notice:"← → Ajustar     X Padrão     B Salvar     START Cancelar");
 }

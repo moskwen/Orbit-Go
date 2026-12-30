@@ -1,6 +1,6 @@
 # Orbit Go · Atari GameStation Go
 
-[**0.10 alpha · Title scraper, Net game routing, System carousel, list options, Arcade Explorer, Media Center, LED Studio and 25 palettes**](frontend/README.md)
+[**0.12 alpha · ARMv7 core catalog, Pinball, Ports, FBNeo, Wi-Fi diagnostics, Title scraper, Net game routing, System carousel, list options, Arcade Explorer, Media Center, LED Studio and 25 palettes**](frontend/README.md)
 
 ![System carousel with sample data](frontend/wheel.png)
 

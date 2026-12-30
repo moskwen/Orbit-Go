@@ -1,10 +1,10 @@
 // Dashboard reads only local telemetry. Missing sensors stay unknown.
 #include <time.h>
-static int page,cursor,led,fetchInfo;
+static int page,cursor,led,fetchInfo,wifiRefresh;
 static char details[6][512];
 static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
 static const char*media[]={"Importar este jogo","Importar sistema","Buscar capa online","Buscar até 20 capas","Vídeos locais","Atualizar ficha"};
-static const char*heading[]={"","Arcade Explorer","LED Studio","Scraper de títulos","Game Info","Media Center"};
+static const char*heading[]={"","Arcade Explorer","LED Studio","Scraper de títulos","Game Info","Media Center","Wi-Fi","Cores ARMv7"};
 static int sensor(const char*path){
  FILE*f=fopen(path,"r");int n=-1;
  if(f){if(fscanf(f,"%d",&n)!=1)n=-1;fclose(f);}return n;
@@ -12,12 +12,16 @@ static int sensor(const char*path){
 static void statusBar(int a){
  static char clock[16]="--:--",bat[20]="--";
  static int power=-1,wifi=-1;static Uint32 next;
- if(!next||SDL_TICKS_PASSED(sGetTicks(),next)){
+ if(wifiRefresh||!next||SDL_TICKS_PASSED(sGetTicks(),next)){wifiRefresh=0;
   next=sGetTicks()+10000;
   power=sensor("/sys/class/power_supply/battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/axp20x-battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/BAT0/capacity");
   wifi=sensor("/sys/class/net/wlan0/carrier");
+  if(wifi<0){
+   FILE*fp=fopen("/proc/net/wireless","r");char ln[256];int level;
+   if(fp){while(fgets(ln,sizeof ln,fp))if(sscanf(ln," wlan0: %*s %*s %d",&level)==1)wifi=level!=0;fclose(fp);}
+  }
   if(power<0||power>100){power=-1;strcpy(bat,"?");}else snprintf(bat,sizeof bat,"%d%%",power);
   time_t now=time(NULL);struct tm*t=localtime(&now);
   if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);
@@ -55,10 +59,46 @@ static void readInfo(Game*g){
   if(!*details[2])snprintf(details[2],512,"%s",t+1);
  }}
 }
+static char coreName[512][80];
+static int coreCount,installed[512];
+static void readCores(void){
+ coreCount=0;FILE*f=fopen("cores.idx","r");if(!f)return;
+ char line[250],name[110],path[200];
+ while(coreCount<512&&fgets(line,sizeof line,f)){
+  if(sscanf(line,"%*s %*s %109s",name)!=1)continue;
+  char*ext=strstr(name,"_libretro.so.zip");if(!ext||ext-name>70||strchr(name,'/'))continue;
+  *ext=0;strcpy(coreName[coreCount],name);
+  snprintf(path,sizeof path,"../OrbitNet/cores/%s_libretro.so",name);
+  installed[coreCount++]=!access(path,R_OK);
+ }
+ fclose(f);if(cursor>=coreCount)cursor=0;
+}
 static void dashboard(int a){
  char buf[256];
  box(20,65,760,391,bg);box(26,70,748,2,a);
  label(40,100,370,2,a,heading[page]);
+ if(page==7){
+  snprintf(buf,sizeof buf,"%d / %d     RETROARCH NET",coreCount?cursor+1:0,coreCount);label(477,100,270,0,muted,buf);
+  for(int i=cursor/9*9;i<coreCount&&i<cursor/9*9+9;i++){
+   int y=146+i%9*31;
+   if(cursor==i)box(38,y-15,720,30,a);
+   label(51,y,486,1,cursor==i?bg:white,coreName[i]);
+   label(570,y,172,0,cursor==i?bg:a,installed[i]?"Instalado":"Baixar");
+  }
+  label(43,430,713,0,a,*notice?notice:"A Baixar     L/R Página     B Voltar     Compatibilidade varia por core");
+  return;
+ }
+ if(page==6){
+  const char*opts[]={"Reconectar à rede salva","Testar internet"};
+  for(int i=0;i<2;i++){
+   if(i==cursor)box(38,142+i*63,720,49,a);
+   label(52,166+i*63,690,1,i==cursor?bg:white,opts[i]);
+  }
+  label(48,300,700,0,white,"Usa a rede configurada no Atari. Nenhuma senha vai para o cartão.");
+  label(48,345,700,0,muted,"Testa o endereço IP, o DNS, a data e o acesso ao Libretro.");
+  label(44,414,714,0,a,*notice?notice:"A Executar    B Voltar");
+  return;
+ }
  if(page>=4)label(347,100,416,1,white,games[rows[pos]].name);
  if(page==3){
   const char*items[]={"Ler gamelist.xml e limpar nomes","Buscar títulos online","Restaurar nomes originais"};
@@ -101,6 +141,27 @@ static void fetch(Game*g,const char*mode){
 static int pageAction(int k){
  notice="";
  if(k==3||k==6){page=0;return 0;}
+ if(page==7){
+  if(!coreCount)return 0;
+  int delta=k==29?-1:k==32?1:k==30?-9:k==31?9:0;
+  cursor=(cursor+delta+coreCount*10)%coreCount;
+  if(k==1&&!installed[cursor]){
+   batch=fetchInfo=0;notice="Baixando e verificando...";scraping=fork();
+   if(!scraping){execl("/bin/sh","sh","scrape.sh","installcore",coreName[cursor],(char*)NULL);_exit(7);}
+   if(scraping<0){scraping=0;notice="Erro ao iniciar download";}
+  }
+  return 0;
+ }
+ if(page==6){
+  if(k==29||k==32)cursor=!cursor;
+  if(k==1){
+   batch=1;fetchInfo=0;unlink("media.progress");notice="Verificando conexão...";
+   scraping=fork();
+   if(!scraping){execl("/bin/sh","sh","scrape.sh",cursor?"wifi":"reconnect","all",(char*)NULL);_exit(7);}
+   if(scraping<0){scraping=0;notice="Falha ao abrir teste";}
+  }
+  return 0;
+ }
  if(page>=4&&(k==30||k==31)){page=9-page;cursor=0;readInfo(&games[rows[pos]]);return 0;}
  int n=page==3?3:page==5?6:5;
  if(k==29||k==32)cursor=(cursor+(k==29?n-1:1))%n;

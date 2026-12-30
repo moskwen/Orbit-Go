@@ -27,7 +27,7 @@ static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
 static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
-static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de títulos","Motor dos jogos","RetroArch Net","Sair para o Atari"};
+static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de títulos","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari"};
 static int diagnostic,testing,netAvailable,classic;
 static char *metadata[MAX];
 static pid_t scraping;
@@ -65,6 +65,52 @@ static void loadTitles(void){
  }
  fclose(f);
 }
+static int fbSystem=-1,pinSystem=-1,portsSystem=-1;
+static unsigned char pinMember[MAX],portMember[MAX];
+static int visible=10,percent=100,faceKey;
+static void scrollList(void){
+ if(pos<top)top=pos;
+ if(pos>=top+visible)top=pos-visible+1;
+}
+static unsigned char fbMember[MAX];
+static void addArcade(void){
+ if(systems>=256)return;
+ int hasFB=!((access("../OrbitNet/cores/fbneo_libretro.so",R_OK)&&access("../../retroarch/cores/fbneo_libretro.so",R_OK)));
+ int n=0,pins=0,ports=0;
+ for(int i=0;i<total;i++){
+  if((games[i].flags&16)||!strncasecmp(games[i].path,"Balls of Steel/",15)){pinMember[i]=1;pins++;games[i].flags|=16;}
+  if(!strncasecmp(games[i].path,"Doom/",5)||!strncasecmp(games[i].path,"Wolfenstein_3D/",15)){portMember[i]=1;ports++;}
+ }
+ if(systems>253)return;
+ int base=total;
+ FILE*f=fopen("arcade.tsv","r");char line[4096];
+ if(f){
+  while(total<MAX&&fgets(line,sizeof line,f)){
+   char*path=strchr(line,'\t');if(!path)continue;path++;
+   char*name=strchr(path,'\t');if(!name)continue;*name++=0;
+   name[strcspn(name,"\t\r\n")]=0;
+   if(!*name||!*path||*path=='/'||strstr(path,"../")||!strchr(path,'/'))continue;
+   int pin=!strncasecmp(path,"Pinball/",8),port=!strncmp(line,"Ports\t",6);
+   if(!pin&&!port&&!hasFB)continue;
+   int i=readid(path);
+   if(i<0){i=total++;games[i]=(Game){strdup(path),strdup(name),systems};slots[slot(path)]=i+1;}
+   if(pin){if(!pinMember[i]){pinMember[i]=1;pins++;games[i].flags|=16;}continue;}
+   if(port){if(!portMember[i]){portMember[i]=1;ports++;}continue;}
+   if(!fbMember[i]){fbMember[i]=1;n++;}
+  }
+  fclose(f);
+ }
+ if(hasFB&&!n)for(int i=0;i<total;i++){
+  char*dot=strrchr(games[i].path,'.');
+  if(dot&&(!strcasecmp(dot,".zip")||!strcasecmp(dot,".7z"))&&!strncasecmp(games[i].path,"mame/",5)){
+   fbMember[i]=1;n++;
+  }
+ }
+ if(pins){pinSystem=systems;names[systems]="Pinball";sizes[systems++]=pins;}
+ if(ports){portsSystem=systems;names[systems]="Ports";sizes[systems++]=ports;}
+ for(int i=base;i<total;i++)games[i].system=pinMember[i]?pinSystem:portMember[i]?portsSystem:systems;
+ if(n){fbSystem=systems;names[systems]="FBNeo";sizes[systems++]=n;}
+}
 static int load(void){
  FILE*f=fopen("index.tsv","r"); if(!f)return 1;
  char line[4096];size_t used=0;
@@ -81,7 +127,7 @@ static int load(void){
   }
   games[total++]=(Game){strdup(p),strdup(n),systems-1,0,tag?atoi(tag):0,0,0,0}; sizes[systems-1]++;slots[slot(p)]=total;
  }
- fclose(f);
+ fclose(f);addArcade();
  for(int j=0;j<2;j++){
   f=fopen(j?"recent.txt":"favorites.txt","r");if(!f)continue;
   while(fgets(line,sizeof line,f)){
@@ -130,7 +176,7 @@ static int list(void){return searching||tab==1||tab==2||sys>=0||(!tab&&filter);}
 static void rebuild(void){
  count=0;
  if(searching){for(int i=0;i<total;i++)if(matches(games[order[i]].name))rows[count++]=order[i];}
- else if(tab==3)count=netAvailable?11:9;
+ else if(tab==3)count=netAvailable?13:10;
  else if(tab==2){count=nrecent;memcpy(rows,recent,count*sizeof(int));}
  else if(!tab&&filter){
   for(int i=0;i<total;i++){
@@ -140,10 +186,9 @@ static void rebuild(void){
   }
  }
  else if(tab==0&&sys<0)count=systems;
- else for(int i=0;i<total;i++)if(tab?games[order[i]].fav:games[order[i]].system==sys)rows[count++]=order[i];
+ else for(int i=0;i<total;i++)if(tab?games[order[i]].fav:sys==pinSystem?pinMember[order[i]]:sys==portsSystem?portMember[order[i]]:sys==fbSystem?fbMember[order[i]]:games[order[i]].system==sys)rows[count++]=order[i];
  if(pos>=count)pos=count?count-1:0;
- if(pos<top)top=pos;
- if(pos>=top+6)top=pos-5;
+ scrollList();
 }
 static int sx(int x){return (x*1024+400)/800;}
 static int sy(int y){return (y*600+234)/468;}
@@ -159,6 +204,20 @@ static unsigned codepoint(const char**p){
 }
 static void label(int x,int y,int max,int size,int c,const char*t){
  x=sx(x);y=sy(y);max=sx(max);
+ typedef struct {SDL_Texture*z;char text[192];int width,size,color,face,bold;} Entry;
+ static Entry cache[48];static unsigned next;
+ SDL_Rect dst={x,y-24*percent/100,max,48*percent/100};
+ max=max*100/percent;
+ if(max>1024)max=1024;
+ dst.w=max*percent/100;
+ if(max<=0||!*t)return;
+ for(int i=0;i<48;i++){
+  Entry*e=cache+i;
+  if(e->z&&e->width==max&&e->size==size&&e->color==c&&e->face==faceKey&&e->bold==strong&&!strcmp(t,e->text)){
+   sRenderCopy(r,e->z,NULL,&dst);return;
+  }
+ }
+ const char*start=t;
  static uint32_t pixels[1024*48];
  if(max>1024)max=1024;
  memset(pixels,0,max*48*sizeof(*pixels));
@@ -190,8 +249,13 @@ static void label(int x,int y,int max,int size,int c,const char*t){
  SDL_Surface*surface=sCreateRGBSurfaceFrom(pixels,max,48,32,4*max,0xff0000,0xff00,255,0xff000000);
  if(!surface)return;
  SDL_Texture*z=sCreateTextureFromSurface(r,surface);
- SDL_Rect dst={x,y-24,max,48};
- if(z){sRenderCopy(r,z,NULL,&dst);sDestroyTexture(z);}sFreeSurface(surface);
+ sFreeSurface(surface);
+ if(!z)return;
+ sRenderCopy(r,z,NULL,&dst);
+ if(strlen(start)>=sizeof cache[0].text){sDestroyTexture(z);return;}
+ Entry*e=cache+(next++%48);
+ if(e->z)sDestroyTexture(e->z);
+ *e=(Entry){z,"",max,size,c,faceKey,strong};strcpy(e->text,start);
 }
 static int coverid=-2,coverTab=-1;
 static SDL_Texture*cover;
@@ -261,6 +325,9 @@ static void showcover(int id){
 #include "wheel.h"
 static void draw(void){
  int a=accents[skin];char b[100];strong=style[WEIGHT];
+ visible=(int[]){11,10,9,12,8}[style[SCALE]];
+ percent=(int[]){100,100,100,90,110}[style[SCALE]];
+ faceKey=style[FACE]*5+style[SCALE];scrollList();
  bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
  for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
  label(60,33,93,2,white,"ORBIT");label(155,33,60,2,a,"GO");
@@ -282,20 +349,20 @@ static void draw(void){
  mediaPaused=page||diagnostic;
  showcover(list()&&count?rows[pos]:featured);
  if((list()||featured>=0)&&count&&!cover&&!videoFrame)planet(a);
- box(445,348,314,1,blend(panel,a,.28f));label(445,363,310,0,a,featured>=0?names[pos]:list()&&count?names[games[rows[pos]].system]:searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
+ box(445,348,314,1,blend(panel,a,.28f));label(445,363,310,0,a,featured>=0?names[pos]:list()&&count?(sys>=0&&sys==fbSystem?"FBNeo":names[games[rows[pos]].system]):searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
  label(445,390,316,1,white,featured>=0?games[featured].name:list()&&count?games[rows[pos]].name:searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
  if(!count)label(36,164,372,1,muted,searching?"Nenhum resultado. B apaga.":filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
  int carousel=featured>=0&&!compact;
  if(carousel)wheel(a);
- else for(int i=top;i<count&&i<top+6;i++){
-  int y=129+(i-top)*47,fg=i==pos?bg:white;
+ else for(int i=top;i<count&&i<top+visible;i++){
+  int step=280/visible,y=129+(i-top)*step,mid=y+step/2,fg=i==pos?bg:white;
   if(i==pos){
-   box(26,y+2,382,39,a);box(28,y,378,43,a);box(27,y+1,380,41,a);
-   box(34,y+12,3,19,bg);
-  }else box(36,y+44,365,1,0x233046);
+   box(26,y,382,step-1,a);
+   box(34,mid-8,3,16,bg);
+  }else box(36,y+step-1,365,1,0x233046);
   int id=list()?rows[i]:0;
-  const char*t=tab==3?options[!netAvailable&&i==8?10:i]:list()?games[id].name:names[i];
-  label(44,y+21,list()&&!games[id].fav&&tab!=2?352:270,1,fg,t);
+  const char*t=tab==3?options[!netAvailable&&i>=8?(i==8?10:12):i]:list()?games[id].name:names[i];
+  label(44,mid,list()&&!games[id].fav&&tab!=2?352:270,1,fg,t);
   b[0]=0;
   if(tab==2){char path[600];snprintf(b,sizeof b,"%s",games[id].resume&&checkpoint(&games[id],path,sizeof path)?"SALVO":"ABRIR");}
   else if(tab==3&&netAvailable&&i==8)snprintf(b,sizeof b,"%s",classic?"Antigo":"Net");
@@ -305,10 +372,10 @@ static void draw(void){
   else if(tab==3&&i>=3&&i<=4)snprintf(b,sizeof b,"%s",yesno(i==2?moving:i==3?ball:dial));
   else if(tab==0&&sys<0&&!filter)snprintf(b,sizeof b,"%d",sizes[i]);
   else if(list()&&games[id].fav)snprintf(b,sizeof b,"FAV");
-  if(*b)label(321,y+21,76,0,i==pos?bg:a,b);
-  if(tab==0&&!list()&&i==pos){for(int k=0;k<5;k++){box(390+k,y+17+k,2,2,bg);box(390+k,y+25-k,2,2,bg);}}
+  if(*b)label(321,mid,76,0,i==pos?bg:a,b);
+  if(tab==0&&!list()&&i==pos){for(int k=0;k<5;k++){box(390+k,mid-4+k,2,2,bg);box(390+k,mid+4-k,2,2,bg);}}
  }
- if(!carousel&&count>6){box(414,129,3,278,panel);box(414,129+pos*252/(count-1),3,26,a);}
+ if(!carousel&&count>visible){box(414,129,3,278,panel);box(414,129+pos*252/(count-1),3,26,a);}
  box(26,425,748,1,0x334054);
  label(28,446,640,0,muted,searching?"A Jogar    B Apagar    X Limpar    SELECT Opções":tab==2?"A Abrir / retomar    SELECT Control Studio    B Voltar":tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    X Favoritar    MENU Opções    SELECT Perfil    L/R Página":tab==0?"A Abrir    X Busca    Y Filtro    MENU Vista    SELECT Ajustes":"A Escolher    B Voltar    ← → Seções");
  snprintf(b,sizeof b,"%d / %d",count?pos+1:0,count);label(667,446,124,0,a,b);
@@ -394,10 +461,13 @@ static int action(int k){
  }else if(count){
   if(k==29||k==32)pos=(pos+count+(k==29?-1:1))%count;
   if(k==2||k==5){pos=(pos+(k==2?-1:1)*(list()&&count>10?10:5)+count)%count;}
-  if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;stars[g->system]+=g->fav?1:-1;if(!save(0))return 2;
+  if(k==29||k==32||k==2||k==5){scrollList();return 0;}
+  if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;stars[g->system]+=g->fav?1:-1;if(pinMember[rows[pos]]&&g->system!=pinSystem)stars[pinSystem]+=g->fav?1:-1;if(portMember[rows[pos]]&&g->system!=portsSystem)stars[portsSystem]+=g->fav?1:-1;if(fbMember[rows[pos]]&&g->system!=fbSystem)stars[fbSystem]+=g->fav?1:-1;if(!save(0))return 2;
    if(sorting==3&&tab!=2){int id=rows[pos];orderGames();rebuild();for(int z=0;z<count;z++)if(rows[z]==id){pos=z;break;}}}
   if(k==1){
    if(tab==3){
+    if(pos==(netAvailable?10:8)){page=6;cursor=0;notice="";return 0;}
+    if(pos==11&&netAvailable){readCores();page=7;cursor=0;notice="";return 0;}
     if(pos==8&&netAvailable){
      if(classic){if(!unlink("classic.mode"))classic=0;}
      else{FILE*f=fopen("classic.mode","w");if(f){fclose(f);classic=1;}}
@@ -413,6 +483,9 @@ static int action(int k){
     if(tab==2)pos=0;
     if(searching){sys=games[id].system;pos=0;for(int j=0;j<total&&order[j]!=id;j++)if(games[order[j]].system==sys)pos++;}
     if(!save(1)||!save(2))return 2;
+    FILE*engine=fopen("engine","w");if(!engine)return 2;
+    fprintf(engine,"%s\n",fbSystem>=0&&(sys==fbSystem||games[id].system==fbSystem)?"fbneo":"default");
+    if(fclose(engine))return 2;
     FILE*settings=fopen("launch","w");if(!settings)return 2;
     Game g=games[id];fprintf(settings,"%d %d %d %d\n",g.rotate,g.flip,g.control,g.flags);fclose(settings);
     FILE*session=fopen("session","w");if(!session)return 2;
@@ -429,7 +502,7 @@ static int action(int k){
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
  setvbuf(stderr,NULL,_IONBF,0);
- videoOff=!access("video.off",F_OK);fprintf(stderr,"Orbit 0.10 init\n");
+ videoOff=!access("video.off",F_OK);fprintf(stderr,"Orbit 0.12 init\n");
  netAvailable=access("../OrbitNet/net.sh",R_OK)==0;classic=!netAvailable||access("classic.mode",F_OK)==0;
  led=sensor("lights");if(led<0||led>4)led=0;readTuning();
  if(load()){perror("index.tsv");return 2;}
@@ -474,6 +547,8 @@ int main(int argc,char**argv){
   if(!strcmp(argv[2],"tron")||!strcmp(argv[2],"clip"))skin=3;
   if(!strcmp(argv[2],"appearance")||!strcmp(argv[2],"appearance2")){skin=3;styling=1;styleRow=3;frame=!strcmp(argv[2],"appearance")?38:48;}
   if(!strcmp(argv[2],"wheel")){sys=-1;pos=systems>4?3:0;skin=3;compact=0;frame=44;rebuild();}
+  if(!strcmp(argv[2],"cores")){readCores();page=7;cursor=0;}
+  if(!strcmp(argv[2],"wifi")){page=6;cursor=0;}
   if(!strcmp(argv[2],"scraper")){page=3;cursor=1;skin=15;}
   if(!strcmp(argv[2],"media"))page=5;
   if(!strcmp(argv[2],"studio")){popup=1;choice=2;games[0].control=4;games[0].flip=1;games[0].rotate=1;}
@@ -499,6 +574,8 @@ int main(int argc,char**argv){
    if(done!=0){
     int code=done>0&&WIFEXITED(st)?WEXITSTATUS(st):7;
     notice=code==9?"Nada pendente neste trecho":code==0?"Mídia atualizada":code==3?"Mídia não encontrada":code==4?"Sistema sem fonte online":code==5?"Confira a rede e o relógio":"Erro ao buscar capa";
+    if(page==7){notice=code==0?"Instalado no RetroArch Net":code==9?"Core preservado":code==5?"Confira Wi-Fi e relógio":"Falha ao verificar arquivo ou gravar no SD";readCores();}
+    if(page==6){wifiRefresh=1;if(code==0)updateProgress();else notice="Não foi possível testar a rede";}
     if(page==3&&code==0){
      if(cursor==2){save(2);sQuit();return 44;}
      loadTitles();orderGames();rebuild();updateProgress();
@@ -508,9 +585,9 @@ int main(int argc,char**argv){
    }
   }
   Uint32 now=sGetTicks();
-  int animate=!page&&!popup&&!diagnostic&&(stream>=0||*clipName||movie||(style[SCENE]&&(!style[ENERGY]||styling||now-last<8000)));
+  int animate=!page&&!popup&&!diagnostic&&(stream>=0||*clipName||movie||(style[SCENE]&&style[SCENE]<7&&(!style[ENERGY]||styling||now-last<8000)));
   if(animate&&SDL_TICKS_PASSED(now,nextFrame)){
-   if(style[SCENE]&&(!style[ENERGY]||styling||now-last<8000))frame=(now/100)%100000;
+   if(style[SCENE]&&style[SCENE]<7&&(!style[ENERGY]||styling||now-last<8000))frame=(now/100)%100000;
    nextFrame=now+(stream>=0?(amount?4:82):110);draw();
   }
   now=sGetTicks();

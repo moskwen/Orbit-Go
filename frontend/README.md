@@ -1,8 +1,27 @@
-# Orbit Go 0.10 alpha · Atari GameStation Go
+# Orbit Go 0.12 alpha · Atari GameStation Go
 
-![Orbit Go rendered with sample data](../preview.png)
+![Compact library with sample data](dense.png)
+![ARMv7 catalog](cores.png)
 
-This is a hardware test build for the GameStation Go with the community SD layout and Orbit 0.1 already installed. The screenshot uses sample data on macOS. Version 0.2 returned to the stock menu with a segmentation fault. The 0.3 build uses a PIE executable, a pre-rendered font atlas, software rendering fallback and startup logs. 0.3 launched a game on hardware. 0.10 still needs device validation. Do not flash firmware to try it.
+Em Ajustes → Catálogo de cores, consulte 204 entradas do [índice ARMv7 da comunidade](https://zoltanvb.github.io/armv7-hf-neon/.index-extended) mesmo offline. A baixa um core ausente para o RetroArch Net. L/R navega por páginas. O download exige rede e relógio correto. O Orbit confere o nome, o CRC do índice e o cabeçalho ARM de 32 bits antes de instalar. Arquivos existentes são preservados. Se o servidor trocar um arquivo, esta edição recusa o CRC novo. Use o atualizador do RetroArch Net para versões posteriores. A disponibilidade de cada build não garante desempenho ou compatibilidade com o GameStation Go. [Discussão no AtariAge](https://forums.atariage.com/topic/392066-nes-zapper-support-for-gamestation-go/).
+
+No perfil Net existente, confira libretro_info_path apontando para /mnt/sdcard/bin/OrbitNet/info e core_updater_show_experimental_cores ativado. O gerador já inclui esses ajustes. O instalador abaixo conserva a configuração existente. O RetroArch clássico permanece separado. A inicialização direta depende do [patch de boot do firmware](https://forums.atariage.com/topic/389461-manual-firmware-patching-guide-atari-gamestation-go/).
+
+Aparência oferece 18 fontes, cinco tamanhos e dez fundos. A lista mostra de 8 a 12 linhas. Só uma fonte fica ativa. O cache comporta 48 texturas de texto. Os novos atlas foram gerados com atlas.c a partir de [Google Fonts](https://github.com/google/fonts), com as licenças OFL incluídas. Imagens de teste geradas no Mac. Validação no console pendente.
+
+Crie Games/Pinball e Games/Ports se necessário. Pinball reúne os títulos marcados e Balls of Steel. Na pasta Pinball, ZIP e DOSZ usam DOSBox Pure. NES, GB, GBC, GBA, SFC, SMC, MD e GEN usam o core do console correspondente. Mesas VPX não estão incluídas. Ports reúne Doom, os pacotes Wolfenstein_3D com VSWAP e arquivos WAD, DOSZ e dados de ECWolf (WL1, WL6, SDM e SOD) em Games/Ports. Use apenas o arquivo de entrada de cada conjunto nessa pasta. Jogos podem precisar de arquivos adicionais. O launcher não executa scripts de PortMaster.
+
+Em um cartão 0.10 com a correção de dois toques no Home, execute `python3 upgrade11.py /Volumes/atari` nesta pasta. Acrescente `--restore` para recuperar os quatro arquivos anteriores. O procedimento não instala cores nem modifica o firmware.
+
+### FBNeo
+
+Ao abrir o Orbit, a seção FBNeo procura arquivos ZIP e 7z diretamente nas pastas Arcade, FBNeo, FinalBurn Neo, CPS1, CPS2, CPS3 e Neo Geo em Games. Alguns arquivos de BIOS são excluídos. Se não encontrar jogos nessas pastas, a seção reutiliza os caminhos de MAME. O índice original e as ROMs permanecem intactos. A seleção pela seção MAME continua usando o emulador original. Jogos compartilhados com MAME usam o sistema original na busca e nos favoritos. Para abrir com FBNeo, entre pela seção FBNeo.
+
+Requer fbneo_libretro.so no motor selecionado. A lista mostra candidatos. A versão do conjunto e as BIOS necessárias variam conforme o jogo e o core. Consulte o [guia do FBNeo](https://docs.libretro.com/library/fbneo/). Ao adicionar jogos, reinicie o Orbit e rode o scraper de títulos se desejar.
+
+### Wi-Fi
+
+Ajustes → Wi-Fi → Reconectar à rede salva usa o perfil existente do Atari sem copiar sua senha para o cartão. Se não houver rede salva, configure-a no sistema do aparelho. Testar internet verifica IP, DNS, data e uma conexão HTTPS com thumbnails.libretro.com. A reconexão pode consultar pool.ntp.org para corrigir a data. O código considera wlan0, wpa_supplicant e dhcpcd conforme o [launcher comunitário](https://github.com/kefren68/AGSG_CCF_FE). A compatibilidade com cada firmware precisa de teste no aparelho.
 
 ## Orbit 0.10
 

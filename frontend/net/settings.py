@@ -13,6 +13,7 @@ def profile(text):
         menu_show_online_updater='true',menu_show_core_updater='true',menu_show_load_core='true',
         menu_show_load_content='true',menu_show_advanced_settings='true',settings_show_network='true',
         settings_show_core='true',settings_show_directory='true',kiosk_mode_enable='false',
+        core_updater_show_experimental_cores='true',core_info_cache_enable='false',
         core_updater_auto_backup='true',core_updater_auto_backup_history_size='2',
         core_updater_auto_extract_archive='true',network_cmd_enable='false',network_remote_enable='false',
         sort_savefiles_enable='true',sort_savestates_enable='true',config_save_on_exit='true',

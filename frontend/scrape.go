@@ -2,12 +2,16 @@
 package main
 
 import (
+	"archive/zip"
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/xml"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"net"
+	"os/exec"
 	"regexp"
 	"unicode"
 
@@ -234,6 +238,15 @@ func main() {
 		os.Exit(2)
 	}
 	mode, p := os.Args[1], os.Args[2]
+	if mode == "wifi" || mode == "reconnect" {
+		os.Exit(wifi(mode))
+	}
+	if mode == "installcore" {
+		os.Exit(installCore(p))
+	}
+	if mode == "arcade" {
+		os.Exit(arcadeIndex())
+	}
 	if mode == "titles" || mode == "catalog" || mode == "original" {
 		os.Exit(scanTitles(mode))
 	}
@@ -548,7 +561,12 @@ func scanTitles(mode string) int {
 	}
 	defer tmp.Close()
 	out := bufio.NewWriter(tmp)
-	scan := bufio.NewScanner(index)
+	var input io.Reader = index
+	if arcade, err := os.Open("arcade.tsv"); err == nil {
+		defer arcade.Close()
+		input = io.MultiReader(index, arcade)
+	}
+	scan := bufio.NewScanner(input)
 	var last, system string
 	var cat map[string]record
 	total, hits, missing, online := 0, 0, 0, 0
@@ -570,6 +588,9 @@ func scanTitles(mode string) int {
 			cat = nil
 			last = folder
 			system = strings.ToLower(strings.ReplaceAll(folder, " ", ""))
+			if fields[0] == "FBNeo" {
+				system = "mame"
+			}
 			progress(fmt.Sprintf("%s   /   %d jogos   /   B Cancelar", folder, total))
 			if mode == "catalog" && repos[system] != "" {
 				var ok bool
@@ -631,5 +652,247 @@ func scanTitles(mode string) int {
 	}
 	os.Remove("original.names")
 	progress(fmt.Sprintf("%d jogos   /   %d nomes alterados   /   %d falhas", total, hits, missing))
+	return 0
+}
+
+// Only inspect saved connection status. Never copy passwords or SSIDs to the card.
+func runTool(name string, args ...string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	b, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+func wifiAddress(iface *net.Interface) bool {
+	addresses, _ := iface.Addrs()
+	for _, addr := range addresses {
+		ip, _, _ := net.ParseCIDR(addr.String())
+		if ip.To4() != nil && ip.IsGlobalUnicast() {
+			return true
+		}
+	}
+	return false
+}
+func wifiStatus(s string) int {
+	os.WriteFile("media.progress", []byte(s), 0644)
+	fmt.Println(s)
+	return 0
+}
+func wifi(mode string) int {
+	iface, err := net.InterfaceByName("wlan0")
+	if err != nil {
+		return wifiStatus("Adaptador wlan0 não encontrado")
+	}
+	if mode == "reconnect" {
+		wifiStatus("Ativando Wi-Fi...")
+		runTool("ifconfig", "wlan0", "up")
+		if strings.Contains(runTool("wpa_cli", "-i", "wlan0", "ping"), "PONG") {
+			runTool("wpa_cli", "-i", "wlan0", "reconnect")
+			if !wifiAddress(iface) {
+				runTool("wpa_cli", "-i", "wlan0", "reassociate")
+			}
+		} else if runTool("pidof", "wpa_supplicant") == "" {
+			cfg := "/oem/wpa_supplicant.conf"
+			if _, e := os.Stat(cfg); e != nil {
+				return wifiStatus("Configure a rede no menu do Atari")
+			}
+			runTool("wpa_supplicant", "-B", "-i", "wlan0", "-c", cfg)
+		}
+		for k := 0; k < 16 && !wifiAddress(iface); k++ {
+			if k == 7 {
+				runTool("dhcpcd", "-n", "wlan0")
+			}
+			time.Sleep(600 * time.Millisecond)
+		}
+	}
+	associated := strings.Contains(runTool("wpa_cli", "-i", "wlan0", "status"), "wpa_state=COMPLETED") || runTool("iwgetid", "wlan0", "-r") != ""
+	if !wifiAddress(iface) {
+		if associated {
+			return wifiStatus("Wi-Fi conectado, mas sem endereço IP")
+		}
+		return wifiStatus("Sem conexão. Confira a rede salva no Atari")
+	}
+	wifiStatus("Testando DNS e relógio...")
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	if _, e := net.DefaultResolver.LookupHost(ctx, "thumbnails.libretro.com"); e != nil {
+		return wifiStatus("IP obtido, mas o DNS falhou")
+	}
+	if mode == "reconnect" && time.Now().Year() < 2020 {
+		runTool("ntpd", "-n", "-q", "-p", "pool.ntp.org")
+	}
+	if time.Now().Year() < 2020 {
+		return wifiStatus("Rede ativa, mas a data impede o HTTPS")
+	}
+	wifiStatus("Testando HTTPS no Libretro...")
+	resp, e := client.Head("https://thumbnails.libretro.com/")
+	if e != nil {
+		return wifiStatus("Rede ativa, mas o HTTPS falhou")
+	}
+	resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return wifiStatus(fmt.Sprintf("Rede ativa. Libretro HTTP %d", resp.StatusCode))
+	}
+	return wifiStatus("Conectado. IP, DNS e HTTPS funcionando")
+}
+
+func arcadeIndex() int {
+	root := os.Getenv("ORBIT_TEST_GAMES")
+	if root == "" {
+		root = "/sdcard/Games"
+	}
+	folders, err := os.ReadDir(root)
+	if err != nil {
+		return 6
+	}
+	var out strings.Builder
+	for _, dir := range folders {
+		if !dir.IsDir() || strings.ContainsAny(dir.Name(), "\t\n\r") {
+			continue
+		}
+		if strings.EqualFold(dir.Name(), "Wolfenstein_3D") {
+			sub, _ := os.ReadDir(filepath.Join(root, dir.Name()))
+			for _, pack := range sub {
+				if !pack.IsDir() || strings.ContainsAny(pack.Name(), "\t\r\n") || strings.HasPrefix(pack.Name(), ".") {
+					continue
+				}
+				for _, file := range []string{"VSWAP.WL1", "VSWAP.WL6", "VSWAP.SDM", "VSWAP.SOD"} {
+					if st, e := os.Stat(filepath.Join(root, dir.Name(), pack.Name(), file)); e == nil && st.Mode().IsRegular() {
+						fmt.Fprintf(&out, "Ports\t%s/%s/%s\t%s\t0\n", dir.Name(), pack.Name(), file, pack.Name())
+						break
+					}
+				}
+			}
+			continue
+		}
+		switch strings.ToLower(strings.ReplaceAll(dir.Name(), " ", "")) {
+		case "arcade", "fbneo", "finalburnneo", "neogeo", "cps1", "cps2", "cps3", "pinball", "ports":
+		default:
+			continue
+		}
+		files, e := os.ReadDir(filepath.Join(root, dir.Name()))
+		if e != nil {
+			return 6
+		}
+		for _, file := range files {
+			n := file.Name()
+			if !file.Type().IsRegular() || strings.HasPrefix(n, ".") || strings.ContainsAny(n, "\t\n\r") {
+				continue
+			}
+			ext := filepath.Ext(n)
+			group, extensions, flags := "FBNeo", "|.zip|.7z|", 0
+			switch strings.ToLower(dir.Name()) {
+			case "pinball":
+				group, extensions, flags = "Pinball", "|.dosz|.zip|.nes|.gb|.gbc|.gba|.sfc|.smc|.md|.gen|", 16
+			case "ports":
+				group, extensions = "Ports", "|.wad|.dosz|.wl1|.wl6|.sod|.sdm|"
+			}
+			if ext == "" || strings.Contains(ext, "|") || !strings.Contains(extensions, "|"+strings.ToLower(ext)+"|") {
+				continue
+			}
+			stem := strings.TrimSuffix(n, ext)
+			switch strings.ToLower(stem) {
+			case "neogeo", "pgm", "qsound", "qsound_hle", "skns", "ym2608", "decocass", "namcoc75", "cchip", "nmk004":
+				continue
+			}
+			fmt.Fprintf(&out, "%s\t%s/%s\t%s\t%d\n", group, dir.Name(), n, display(stem), flags)
+			if out.Len() > 4<<20 {
+				return 6
+			}
+		}
+	}
+	b := []byte(out.String())
+	prior, e := os.ReadFile("arcade.tsv")
+	if e == nil && bytes.Equal(b, prior) {
+		return 0
+	}
+	if os.WriteFile("arcade.tmp", b, 0644) != nil || os.Rename("arcade.tmp", "arcade.tsv") != nil {
+		return 6
+	}
+	return 0
+}
+
+// The offline catalog is pinned to the tested ARMv7 repository. Never replace a local core.
+func installCore(name string) int {
+	if !regexp.MustCompile("^[a-zA-Z0-9_-]{1,70}$").MatchString(name) {
+		return 6
+	}
+	filename := name + "_libretro.so"
+	data, err := os.ReadFile("cores.idx")
+	if err != nil {
+		return 6
+	}
+	checksum := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 3 && fields[2] == filename+".zip" {
+			checksum = fields[1]
+			break
+		}
+	}
+	if checksum == "" {
+		return 6
+	}
+	target := filepath.Join("../OrbitNet/cores", filename)
+	if _, err = os.Lstat(target); !os.IsNotExist(err) {
+		return 9
+	}
+	c := http.Client{Timeout: 120 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := c.Get("https://zoltanvb.github.io/armv7-hf-neon/" + filename + ".zip")
+	if err != nil {
+		return 5
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return 5
+	}
+	archive, err := os.CreateTemp(".", "download-*.tmp")
+	if err != nil {
+		return 6
+	}
+	defer os.Remove(archive.Name())
+	defer archive.Close()
+	n, err := io.Copy(archive, io.LimitReader(res.Body, 64<<20))
+	if err != nil || n >= 64<<20 {
+		return 6
+	}
+	z, err := zip.NewReader(archive, n)
+	if err != nil || len(z.File) != 1 {
+		return 6
+	}
+	f := z.File[0]
+	if f.Name != filename || f.UncompressedSize64 > 160<<20 || fmt.Sprintf("%08x", f.CRC32) != checksum {
+		return 6
+	}
+	src, err := f.Open()
+	if err != nil {
+		return 6
+	}
+	defer src.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(target), "core-*.tmp")
+	if err != nil {
+		return 6
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if _, err = io.Copy(tmp, io.LimitReader(src, 160<<20+1)); err != nil {
+		return 6
+	}
+	var header [52]byte
+	if _, err = tmp.ReadAt(header[:], 0); err != nil || string(header[:6]) != "\x7fELF\x01\x01" || string(header[16:20]) != "\x03\x00\x28\x00" || header[37]&4 == 0 {
+		return 6
+	}
+	if tmp.Sync() != nil || tmp.Close() != nil {
+		return 6
+	}
+	if _, err = os.Lstat(target); !os.IsNotExist(err) {
+		return 9
+	}
+	if os.Rename(tmp.Name(), target) != nil {
+		return 6
+	}
 	return 0
 }

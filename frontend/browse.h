@@ -17,8 +17,11 @@ static void initBrowse(void){
   if(fscanf(f,"%d%d",&compact,&sorting)!=2||compact<0||compact>1||sorting<0||sorting>3)compact=sorting=0;
   fclose(f);
  }
- for(int i=total-1;i>=0;i--){int s=games[i].system;first[s]=i;stars[s]+=games[i].fav;}
- for(int i=nrecent-1;i>=0;i--){int id=recent[i];first[games[id].system]=id;}
+ for(int i=total-1;i>=0;i--){int s=games[i].system;first[s]=i;
+  if(pinMember[i]&&s!=pinSystem){first[pinSystem]=i;stars[pinSystem]+=games[i].fav;}
+  if(portMember[i]&&s!=portsSystem){first[portsSystem]=i;stars[portsSystem]+=games[i].fav;}
+  stars[s]+=games[i].fav;if(fbMember[i]&&s!=fbSystem){first[fbSystem]=i;stars[fbSystem]+=games[i].fav;}}
+ for(int i=nrecent-1;i>=0;i--){int id=recent[i];first[games[id].system]=id;if(pinMember[id])first[pinSystem]=id;if(portMember[id])first[portsSystem]=id;if(fbMember[id])first[fbSystem]=id;}
  orderGames();
 }
 static int storeBrowse(void){

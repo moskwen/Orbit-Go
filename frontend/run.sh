@@ -3,7 +3,7 @@
 cd /sdcard/bin/OrbitUI || exit 1
 [ ! -f ui.log ] || mv -f ui.log ui.previous.log
 exec >ui.log 2>&1
-echo "Orbit 0.10 startup"
+echo "Orbit 0.12 startup"
 date
 # Record only compatibility flags, never copy the firmware or Wi-Fi settings.
 {
@@ -24,6 +24,8 @@ rm -f /tmp/orbit-scrape
 if [ ! -s retroarch-features.txt ]; then "$2" --features > retroarch-features.txt 2>&1; fi
 cp preview-armhf /tmp/orbit-preview && chmod +x /tmp/orbit-preview
 cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
+export GOMEMLIMIT=32MiB GOMAXPROCS=1
+sh scrape.sh arcade all || echo "Arcade scan unavailable"
 /tmp/orbit-ui --probe || { echo "probe failed"; exit 1; }
 killall -9 game game_720p 2>/dev/null
 export GOMEMLIMIT=32MiB GOMAXPROCS=1 SSL_CERT_FILE=/sdcard/bin/OrbitUI/cacert.pem
@@ -61,7 +63,9 @@ while :; do
             IFS= read -r game </tmp/orbit-choice || break
             case "$game" in /*|../*|*/../*|Orbit/*|Launcher/*) break;; esac
             [ -f "/sdcard/Games/$game" ] || break
-            (cd /sdcard && ORBIT_PROFILE=yes sh /sdcard/start_local_sd.sh "" "" "" "/sdcard/Games/$game") >game.log 2>&1
+            engine=default
+            if [ -f engine ]; then read -r engine <engine; fi
+            (cd /sdcard && ORBIT_ENGINE="$engine" ORBIT_PROFILE=yes sh /sdcard/start_local_sd.sh "" "" "" "/sdcard/Games/$game") >game.log 2>&1
             if read -r resume token mouse <session && [ "$resume" = 1 ]; then
                 sh scrape.sh snapshot "$game"
             fi

@@ -14,7 +14,7 @@ with TemporaryDirectory() as tmp:
     def run(keys,expected,exitcode=0):
         p=sp.run([exe,'--test',keys],cwd=root,text=True,capture_output=True)
         assert (p.returncode,p.stdout.strip())==(exitcode,expected),(keys,p)
-    for i,n in enumerate([1,1,1,3,1,2],1):run('y'*i,f'0 0 {n} 0')
+    for i,n in enumerate([1,1,1,3,1,3],1):run('y'*i,f'0 0 {n} 0')
     run('ay','0 0 1 0')
     run('yyyyysaaaaba','NES/Pinball (Japan, USA).zip',42)
     assert (root/'launch').read_text().strip()=='1 7 4 16'
@@ -58,7 +58,7 @@ with TemporaryDirectory() as tmp:
     run('lddddddada','',44)
     assert (root/'lights').read_text().strip()=='1'
     (root/'state').unlink()
-    run('ldaaaa','3 1 9 0')
+    run('ldaaaa','3 1 10 0')
     assert (root/'state').read_text().split()[0]=='4'
     print('OK: Arcade Explorer, LED Studio, themes')
 

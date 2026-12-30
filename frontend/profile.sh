@@ -1,4 +1,23 @@
 # Sourced only when a game was selected in Orbit UI. Original per-game scripts run next.
+if [ "$ORBIT_ENGINE" = fbneo ]; then
+    GAME_LIB=fbneo_libretro.so
+    /mnt/sdcard/bin/gsgparm -0 all -1 A,B,X,Y,dpad,L1,R1,1,3,4,5 -k 18
+fi
+case "$(printf '%s' "$4" | tr '[:upper:]' '[:lower:]')" in
+    /sdcard/games/pinball/*|/sdcard/games/ports/*)
+        case "$(printf '%s' "${4##*.}" | tr '[:upper:]' '[:lower:]')" in
+            dosz|zip) GAME_LIB=dosbox_pure_libretro.so ;;
+            nes) GAME_LIB=fceumm_libretro.so ;;
+            gb|gbc) GAME_LIB=gambatte_libretro.so ;;
+            gba) GAME_LIB=mgba_libretro.so ;;
+            sfc|smc) GAME_LIB=snes9x2005_plus_libretro.so ;;
+            md|gen) GAME_LIB=genesis_plus_gx_libretro.so ;;
+            wad) GAME_LIB=prboom_libretro.so ;;
+            wl1|wl6|sod|sdm) GAME_LIB=ecwolf_libretro.so ;;
+        esac
+        /mnt/sdcard/bin/gsgparm -0 all -1 A,B,X,Y,dpad,L1,R1,0 -k 18
+        ;;
+esac
 orbit_profile() {
     [ -r /sdcard/bin/OrbitUI/launch ] || return
     read -r turn flip control tags < /sdcard/bin/OrbitUI/launch || return
@@ -34,8 +53,8 @@ orbit_profile() {
         /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 18
     else
         case "$GAME_LIB:$tags" in
-            mame2003_libretro.so:9|mame2003_libretro.so:1) /mnt/sdcard/bin/gsgparm -0 all -1 spin,A,B,dpad -k 22 ;;
-            mame2003_libretro.so:4|mame2003_libretro.so:12) /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 22 ;;
+            mame2003_libretro.so:9|mame2003_libretro.so:1|fbneo_libretro.so:9|fbneo_libretro.so:1) /mnt/sdcard/bin/gsgparm -0 all -1 spin,A,B,dpad -k 22 ;;
+            mame2003_libretro.so:4|mame2003_libretro.so:12|fbneo_libretro.so:4|fbneo_libretro.so:12) /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 22 ;;
         esac
     fi
     session_file=/sdcard/bin/OrbitUI/session
