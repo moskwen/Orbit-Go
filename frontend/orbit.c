@@ -322,6 +322,7 @@ static void showcover(int id){
 }
 #include "studio.h"
 #include "planet.h"
+#include "systemart.h"
 #include "appearance.h"
 static void ssRead(void);
 #include "dashboard.h"
@@ -355,7 +356,7 @@ static void alternateList(int a){
  glass(left?392:26,129,left?382:382,280);
  glass(left?26:429,129,left?346:346,280);
  artOffset=left?-516:0;mediaPaused=page||diagnostic;showcover(id);
- if(!cover&&!videoFrame)planet(a);
+ if(!cover&&!videoFrame)systemArt(a,games[id].system,left?-403:0);
  artOffset=0;
  int x=left?392:26,step=280/visible;
  for(int i=top;i<count&&i<top+visible;i++){
@@ -367,19 +368,11 @@ static void alternateList(int a){
  snprintf(line,sizeof line,"%s  /  %d",names[games[id].system],pos+1);
  label(left?40:445,390,310,1,a,line);
  if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
- if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
- if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
- if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
- if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
 }
 static void draw(void){
  uiLang=style[LANG];int a=accents[skin];char b[100];strong=style[WEIGHT];
  visible=(int[]){11,10,9,12,8}[style[SCALE]];
  percent=(int[]){100,100,100,90,110}[style[SCALE]];
- if(style[LAYOUT]==4&&list())visible=5;
- if(style[LAYOUT]==4&&list())visible=5;
- if(style[LAYOUT]==4&&list())visible=5;
- if(style[LAYOUT]==4&&list())visible=5;
  if(style[LAYOUT]==4&&list())visible=5;
  faceKey=style[FACE]*5+style[SCALE];scrollList();
  bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
@@ -406,7 +399,10 @@ static void draw(void){
  if((!list()&&featured<0)||!count)planet(a);
  mediaPaused=page||diagnostic;
  showcover(list()&&count?rows[pos]:featured);
- if((list()||featured>=0)&&count&&!cover&&!videoFrame)planet(a);
+ if((list()||featured>=0)&&count&&!cover&&!videoFrame){
+  int id=list()?rows[pos]:featured;
+  if(id>=0)systemArt(a,games[id].system,0);else planet(a);
+ }
  box(445,348,314,1,blend(panel,a,.28f));label(445,363,310,0,a,featured>=0?names[pos]:list()&&count?(sys>=0&&sys==fbSystem?"FBNeo":names[games[rows[pos]].system]):searching?"BUSCA T9":tab==3?"PERSONALIZAR":sys>=0?"CONSOLE":"COLEÇÃO");
  label(445,390,316,1,white,featured>=0?games[featured].name:list()&&count?games[rows[pos]].name:searching?"Resultados":tab==3?themes[skin]:sys>=0?names[sys]:!tab&&filter?filters[filter]:tabs[tab]);
  if(!count)label(36,164,372,1,muted,searching?"Nenhum resultado. B apaga.":filter?"Nenhum jogo. Y muda o filtro.":tab==1?"Use X na lista para favoritar":tab==2?"Abra um jogo para começar":"Atualize o índice no Mac");
@@ -534,7 +530,7 @@ static int action(int k){
      else{FILE*f=fopen("classic.mode","w");if(f){fclose(f);classic=1;}}
      return 0;
     }
-    if(pos>=5&&pos<=7){page=pos-4;cursor=page==2?led:0;notice="";return 0;}if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%25;if(pos==2){styling=1;styleRow=0;notice="";memcpy(previous,style,sizeof style);return 0;}if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:pos==9&&netAvailable?45:1;}}
+    if(pos>=5&&pos<=7){page=pos-4;cursor=page==2?led:0;notice="";return 0;}if(pos>0&&pos<5){if(pos==1)skin=(skin+1)%25;if(pos==2){styling=1;styleRow=0;previousSkin=skin;preset=0;notice="";memcpy(previous,style,sizeof style);return 0;}if(pos==3)ball=!ball;if(pos==4)dial=!dial;save(2);if(pos==3||pos==4)return 44;}else {save(2);return pos==0?43:pos==9&&netAvailable?45:1;}}
    else if(sys<0&&!tab&&!filter&&!searching){sys=pos;pos=top=0;}
    else{
     int id=rows[pos],j=0;while(j<nrecent&&recent[j]!=id)j++;

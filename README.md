@@ -1,29 +1,29 @@
-# Orbit Go · Atari GameStation Go
+# Orbit Go
 
-[**0.12 alpha · ARMv7 core catalog, Pinball, Ports, FBNeo, Wi-Fi diagnostics, Title scraper, Net game routing, System carousel, list options, Arcade Explorer, Media Center, LED Studio and 25 palettes**](frontend/README.md)
+A lightweight game launcher for the Atari GameStation Go. Built for the handheld's 512 MB of RAM and community SD-card setup.
 
-![System carousel with sample data](frontend/wheel.png)
+![Orbit library with original sample titles](frontend/orbit-preview.png)
 
-## Orbit Go · 0.1 experimental
+## Features
 
-Atalhos para o menu RGUI do RetroArch 1.22.2 no Atari GameStation Go com firmware comunitário e AGSG CCF FE. Ainda não validado no console.
+- Game library with favorites, recent games, T9 search and controller profiles
+- Five library layouts, 25 fonts and coordinated visual presets
+- Local artwork and video previews, with original system illustrations when covers are missing
+- RetroArch Net routing, ARMv7 core catalog, FBNeo and pinball collections
+- On-device media tools and ScreenScraper account entry
 
-| RetroArch | Aurora | Sunset |
-|---|---|---|
-| ![Planeta](art/RetroArch.png) | ![Aurora](art/Aurora.png) | ![Sol](art/Sunset.png) |
+## Status
 
-Os fundos são gerados em 320 × 240. Cada perfil inicia sem shaders globais, rewind, run-ahead, partículas ou miniaturas automáticas. Overrides de jogos podem alterar esses padrões.
+Experimental. Desktop rendering and automated navigation tests pass. Hardware validation of the latest visual update is pending. ScreenScraper application credentials have been requested and are not yet available. The existing Libretro media tools remain available.
 
-## Uso
+## Installation
 
-No navegador do cartão, abra Orbit e escolha um ZIP vazio. Selecione Load Core e Load Content. Para voltar ao menu sem fechar o RetroArch, use Close Content. Para sair, use Quit RetroArch. Cada tema tem uma configuração própria. Saves, históricos, playlists e opções de cores continuam compartilhados. O acesso direto pula ajustes específicos por jogo do script comunitário, inclusive para paddle, trackball, LEDs e DOSBox. Use o launcher antigo para esses casos até testar. O último registro fica em bin/Orbit/last.log no cartão.
+See [frontend documentation](frontend/README.md) for the existing installation paths and limitations. For a card with the account update, `python3 frontend/upgrade16.py /Volumes/atari` installs the visual update. Use `--restore` to restore the previous executable. Back up the card first. Firmware and game files are not modified.
 
-## Instalação com Python 3.9+ em macOS ou Linux
+The project requires the compatible community SD layout. Direct boot depends on the firmware patch. See [boot notes](BOOT.md).
 
-Faça backup do cartão. Na pasta do projeto, execute `python3 install.py /Volumes/atari` ajustando o caminho do volume. Use somente no layout compatível com o script comunitário que prepara RETRO_BINARY e APPEND_CFG. O instalador modifica start_local_sd.sh, guarda o original em bin/Orbit/original.sh e cria Games/Orbit e bin/Orbit. Não reinstale por cima.
+## Development
 
-Para restaurar, execute `python3 install.py /Volumes/atari --restore` e guarde seus perfis antes de remover as duas pastas Orbit. Se o script mudou após a instalação, compare as versões antes de restaurar manualmente. Ejete o cartão pelo sistema antes de retirar.
+The frontend uses SDL2 and C. The media helper uses Go. Build the native frontend with an SDL2 development environment and run `python3 frontend/check.py /path/to/orbit` from the frontend directory. The ARM executable targets 32-bit hard-float Linux.
 
-A instalação base não inclui firmware, jogos ou configurações pessoais. Testes locais cobriram roteamento simulado, sintaxe, instalação e restauração. Ainda faltam testes de controles, HDMI, memória, troca de core e retorno ao menu no hardware.
-
-[Teste opcional de inicialização e recuperação](BOOT.md)
+Community context and compatibility notes are in the [frontend documentation](frontend/README.md). Please report the firmware revision, display mode and steps to reproduce any issues. Remove credentials and personal data from logs before sharing.

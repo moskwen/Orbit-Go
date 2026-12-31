@@ -1,5 +1,5 @@
 // Single active font atlas. Each stored row omits transparent margins.
-static int styling,styleRow;
+static int styling,styleRow,previousSkin,preset;
 enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, LAYOUT, LANG, NSTYLE};
 static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
 static const int limits[NSTYLE]={25,5,5,19,3,2,2,3,5,5};
@@ -45,8 +45,24 @@ static void editAppearance(int k){
   if(!saveAppearance()){notice="Falha ao salvar. START cancela.";return;}
   moving=style[SCENE]!=0;save(2);styling=0;return;
  }
- if(k==7){memcpy(style,previous,sizeof style);loadFace();styling=0;return;}
- if(k==29||k==32){styleRow=(styleRow+(k==29?NSTYLE-1:1))%NSTYLE;return;}
+ if(k==7){skin=previousSkin;memcpy(style,previous,sizeof style);loadFace();styling=0;return;}
+ if(k==29||k==32){styleRow=(styleRow+(k==29?NSTYLE:1))%(NSTYLE+1);return;}
+ if(styleRow==NSTYLE && (k==1||k==30||k==31||k==2||k==5)){
+  preset=(preset+((k==30||k==2)?6:1))%7;
+  if(preset){
+   static const int palettes[]={0,3,1,2,5,8,14};
+   static const int looks[][10]={
+    {0},{6,1,3,2,1,0,1,0,4,0},{2,1,2,8,0,0,1,0,1,0},
+    {22,1,1,7,0,0,1,0,0,0},{5,0,3,14,0,0,1,0,3,0},
+    {19,1,2,11,1,0,1,0,2,0},{0,1,2,4,0,0,1,0,0,0}
+   };
+   skin=palettes[preset];
+   memcpy(style,looks[preset],sizeof style);
+   if(!loadFace())notice="Fonte indisponível";
+  }
+  return;
+ }
+ preset=0;
  if(k==0){int defaults[NSTYLE]={0,1,2,1,1,0,0};memcpy(style,defaults,sizeof style);}
  else if(k==1||k==30||k==31||k==2||k==5){
   int n=limits[styleRow];style[styleRow]=(style[styleRow]+(k==30||k==2?n-1:1))%n;
@@ -170,17 +186,17 @@ static void backdrop(int a){
  }
 }
 static void appearanceView(int a){
- static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores","Layout","Idioma"};
- static const char*values[][25]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323","Bangers","Press Start 2P","Silkscreen","Electrolize","Cousine","Libre Baskerville","Pixelify Sans"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito","Órbita","Pulso","Radar","Marés","Constelação","Sinal","Laser","Espectro","Vórtice"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"},{"Dividido","Arte à esquerda","Cartões","Lista ampla","Cinema"},{"Português","English","Español","Français","Deutsch"}};
+ static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores","Layout","Idioma","Coleção de skins"};
+ static const char*values[][25]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323","Bangers","Press Start 2P","Silkscreen","Electrolize","Cousine","Libre Baskerville","Pixelify Sans"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito","Órbita","Pulso","Radar","Marés","Constelação","Sinal","Laser","Espectro","Vórtice"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"},{"Dividido","Arte à esquerda","Cartões","Lista ampla","Cinema"},{"Português","English","Español","Français","Deutsch"},{"Personalizada","TRON","Âmbar CRT","Papel","Terminal","Arcade","Aurora"}};
  label(28,91,405,1,a,"Aparência");
  label(452,91,320,0,muted,"PRÉVIA AO VIVO");
  glass(26,123,398,290);glass(444,123,330,290);
  for(int i=0;i<NSTYLE;i++){
-  int y=140+i*31,fg=i==styleRow?bg:white;
-  if(i==styleRow)box(26,y-16,398,32,a);
-  label(39,y,181,1,fg,keys[i]);label(225,y,195,1,i==styleRow?bg:a,values[i][style[i]]);
+  int y=138+i*28,fg=i==styleRow?bg:white;
+  if(i==styleRow)box(26,y-13,398,27,a);
+  label(39,y,181,1,fg,keys[i]);label(225,y,195,1,i==styleRow?bg:a,values[i][i==NSTYLE?preset:style[i]]);
  }
- label(461,151,303,0,a,"BIBLIOTECA     /     03");
+ label(461,151,303,0,a,"BIBLIOTECA     /     PRÉVIA");
  label(461,200,305,1,white,"Órbita lunar");
  box(456,225,306,40,a);
  label(466,245,285,1,bg,"Horizonte azul");
