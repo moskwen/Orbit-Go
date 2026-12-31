@@ -1,0 +1,11 @@
+Orbit Go — idiomas
+
+Na lista de jogos, pressione MENU e escolha Aparência.
+Também pode abrir Ajustes → Aparência pelo carrossel.
+Desça até Idioma. Use esquerda/direita ou L/R para escolher.
+A ou B salva. START cancela.
+
+Português / English / Español / Français / Deutsch
+
+Os rótulos principais são traduzidos. Algumas mensagens permanecem em português.
+Os textos estão compilados no executável orbit-armhf.

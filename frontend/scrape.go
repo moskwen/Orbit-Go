@@ -244,6 +244,9 @@ func main() {
 	if mode == "ssbatch" {
 		os.Exit(screenBatch())
 	}
+	if mode == "wifi-keep" {
+		os.Exit(wifiKeep())
+	}
 	if mode == "wifi" || mode == "reconnect" {
 		os.Exit(wifi(mode))
 	}
@@ -685,6 +688,30 @@ func wifiAddress(iface *net.Interface) bool {
 func wifiStatus(s string) int {
 	os.WriteFile("media.progress", []byte(s), 0644)
 	fmt.Println(s)
+	return 0
+}
+
+// Preserve the firmware's network manager and saved credentials. Only request
+// reconnection when the interface has no address and a supplicant is already running.
+func wifiKeep() int {
+	iface, err := net.InterfaceByName("wlan0")
+	if err != nil {
+		fmt.Println("wlan0 indisponível")
+		return 1
+	}
+	for i := 0; i < 5; i++ {
+		if wifiAddress(iface) {
+			fmt.Println("Wi-Fi com endereço IP")
+			return 0
+		}
+		time.Sleep(time.Second)
+	}
+	if !strings.Contains(runTool("wpa_cli", "-i", "wlan0", "ping"), "PONG") {
+		fmt.Println("Gerenciador Wi-Fi indisponível; use o menu do Atari")
+		return 1
+	}
+	runTool("wpa_cli", "-i", "wlan0", "reconnect")
+	fmt.Println("Reconexão solicitada ao gerenciador existente")
 	return 0
 }
 func wifi(mode string) int {
