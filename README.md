@@ -48,7 +48,7 @@ Community context and compatibility notes are in the [frontend documentation](fr
 
 ## Controls and network
 
-L/R switches library sections. Up/down changes the selection. Recent games
+L/R switches library sections, including Settings. Up/down changes the selection. Within dialogs and Appearance, L/R retains the contextual controls shown on screen. Recent games
 shows the most recently launched titles. Open Settings → Arcade Explorer to
 filter the library, or use Control Studio to override a game’s controls.
 
@@ -64,3 +64,8 @@ reuses the firmware’s saved configuration when available and checks again
 once per minute while Orbit is running. Create `wifi-watch.off` in
 `bin/OrbitUI` to disable automatic recovery. The status icon indicates a local
 link, not internet access. Hardware validation is still required.
+
+For boot-time Wi-Fi, Orbit waits for wlan0 and can invoke the firmware's
+S66load_wifi_modules script once if the interface is absent. Recovery
+also checks for a default route. This is experimental and requires testing
+on the device. No firmware files are modified on the SD.

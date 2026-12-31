@@ -20,7 +20,7 @@ date
 if [ "$(date +%Y)" -lt 2020 ] && command -v ntpd >/dev/null && command -v timeout >/dev/null; then
     (cd /tmp && timeout 18 ntpd -n -q -p pool.ntp.org) >/dev/null 2>&1 &
 fi
-rm -f /tmp/orbit-scrape
+rm -f /tmp/orbit-scrape /tmp/orbit-wifi-init-tried
 if [ ! -s retroarch-features.txt ]; then "$2" --features > retroarch-features.txt 2>&1; fi
 cp preview-armhf /tmp/orbit-preview && chmod +x /tmp/orbit-preview
 cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1

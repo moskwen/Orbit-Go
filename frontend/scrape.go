@@ -717,23 +717,66 @@ func wifiSnapshot() string {
 	return "offline"
 }
 
+// The community launcher documents S66load_wifi_modules as the firmware's
+// Wi-Fi initialization script. Try it once only if wlan0 never appeared.
+func wifiInitIfMissing() {
+	if _, err := net.InterfaceByName("wlan0"); err == nil {
+		return
+	}
+	script := "/etc/init.d/S66load_wifi_modules"
+	if _, err := os.Stat(script); err != nil {
+		return
+	}
+	marker, err := os.OpenFile("/tmp/orbit-wifi-init-tried", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return
+	}
+	marker.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", script, "start")
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	_ = cmd.Run()
+}
+func wifiRoute() bool {
+	data, err := os.ReadFile("/proc/net/route")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 4 && fields[0] == "wlan0" && fields[1] == "00000000" {
+			return true
+		}
+	}
+	return false
+}
+func wifiReady() bool { return wifiSnapshot() == "connected" && wifiRoute() }
+
 // Recover a missing link using the existing firmware configuration when available.
 // Reuse the firmware configuration and never stop an existing network manager.
 func wifiKeep() int {
 	if _, err := os.Stat("wifi-watch.off"); err == nil {
 		return 1
 	}
-	for i := 0; i < 5; i++ {
-		if wifiSnapshot() == "connected" {
-			fmt.Println("Wi-Fi com IP")
+	for i := 0; i < 15; i++ {
+		if wifiReady() {
+			fmt.Println("Wi-Fi com IP e rota")
 			return 0
 		}
 		time.Sleep(time.Second)
 	}
 	iface, err := net.InterfaceByName("wlan0")
 	if err != nil {
-		fmt.Println("wlan0 indisponível")
-		return 1
+		wifiInitIfMissing()
+		for i := 0; i < 10 && err != nil; i++ {
+			time.Sleep(time.Second)
+			iface, err = net.InterfaceByName("wlan0")
+		}
+		if err != nil {
+			fmt.Println("wlan0 indisponível após inicialização")
+			return 1
+		}
 	}
 	if iface.Flags&net.FlagUp == 0 {
 		runTool("ifconfig", "wlan0", "up")
@@ -753,16 +796,18 @@ func wifiKeep() int {
 		runTool("wpa_cli", "-i", "wlan0", "reconnect")
 	}
 	for i := 0; i < 10; i++ {
-		if wifiSnapshot() == "connected" {
-			fmt.Println("Wi-Fi recuperado")
+		if wifiReady() {
+			fmt.Println("Wi-Fi recuperado com rota")
 			return 0
 		}
-		if i == 5 && runTool("pidof", "udhcpc") == "" && runTool("pidof", "dhcpcd") == "" &&
-			strings.Contains(runTool("wpa_cli", "-i", "wlan0", "status"), "wpa_state=COMPLETED") {
-			if _, err := exec.LookPath("udhcpc"); err == nil {
-				runTool("udhcpc", "-i", "wlan0", "-n", "-q", "-t", "3")
-			} else if _, err := exec.LookPath("dhcpcd"); err == nil {
+		if i == 5 && strings.Contains(runTool("wpa_cli", "-i", "wlan0", "status"), "wpa_state=COMPLETED") {
+			// dhcpcd may already be running system-wide, as on the Go.
+			if _, err := exec.LookPath("dhcpcd"); err == nil {
 				runTool("dhcpcd", "-n", "wlan0")
+			} else if runTool("pidof", "udhcpc") == "" {
+				if _, err := exec.LookPath("udhcpc"); err == nil {
+					runTool("udhcpc", "-i", "wlan0", "-n", "-q", "-t", "3")
+				}
 			}
 		}
 		time.Sleep(time.Second)
@@ -776,7 +821,7 @@ func wifiWatch() {
 		if _, err := os.Stat("wifi-watch.off"); err == nil {
 			continue
 		}
-		if wifiSnapshot() != "connected" {
+		if !wifiReady() {
 			wifiKeep()
 		}
 	}

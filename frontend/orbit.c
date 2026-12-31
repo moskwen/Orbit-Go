@@ -456,7 +456,7 @@ static void draw(void){
  if(!carousel&&count>visible){box(414,129,3,278,panel);box(414,129+pos*252/(count-1),3,26,a);}
  }
  box(26,425,748,1,0x334054);
- label(28,446,640,0,muted,searching?"A Jogar    B Apagar    X Limpar    SELECT Opções":tab==2?"A Abrir / retomar    SELECT Control Studio    B Voltar":tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    X Favoritar    MENU Opções    SELECT Perfil    L/R Página":tab==0?"A Abrir    X Busca    Y Filtro    MENU Vista    SELECT Ajustes":"A Escolher    B Voltar    ← → Seções");
+ label(28,446,640,0,muted,searching?"A Jogar    B Apagar    X Limpar    SELECT Opções":tab==2?"A Abrir / retomar    SELECT Control Studio    B Voltar":tab==3?"A Escolher    SELECT Testar controles    B Voltar":filter?"A Jogar    Y Filtro    SELECT Opções    B Voltar":list()?"A Jogar    X Favoritar    MENU Opções    SELECT Perfil    L/R Seções":tab==0?"A Abrir    X Busca    Y Filtro    MENU Vista    SELECT Ajustes":"A Escolher    B Voltar    ← → Seções");
  snprintf(b,sizeof b,"%d / %d",count?pos+1:0,count);label(667,446,124,0,a,b);
  if(quick&&count)quickView(a);
  if(popup&&count)studioView(&games[rows[pos]],a);
@@ -483,8 +483,9 @@ static int action(int k){
   popup=0;quick=1;quickRow=0;notice="";return 0;
  }
  if(k==13)k=6;
- if((k==2||k==5)&&tab==3&&!page&&!popup){k=k==2?29:32;}
- if(k==2||k==5){if(page||popup)k=k==2?30:31;else if(tab==3||!count||count<=6)k=k==2?30:31;}
+ // Shoulder buttons always switch library sections, even in Settings.
+ // Up/down remain responsible for moving the selection.
+ if(k==2||k==5)k=k==2?30:31;
  if(page)return pageAction(k);
  if(!popup&&!list()&&tab==0&&(k==0||k==6)){
   if(k==0){searching=1;digits[0]=0;}else tab=3;
@@ -541,7 +542,6 @@ static int action(int k){
   else {save(2);return 1;}
  }else if(count){
   if(k==29||k==32)pos=(pos+count+(k==29?-1:1))%count;
-  if(k==2||k==5){pos=(pos+(k==2?-1:1)*(list()&&count>10?10:5)+count)%count;}
   if(k==29||k==32||k==2||k==5){scrollList();return 0;}
   if(k==0&&list()){Game*g=&games[rows[pos]];g->fav^=1;nfav+=g->fav?1:-1;stars[g->system]+=g->fav?1:-1;if(pinMember[rows[pos]]&&g->system!=pinSystem)stars[pinSystem]+=g->fav?1:-1;if(portMember[rows[pos]]&&g->system!=portsSystem)stars[portsSystem]+=g->fav?1:-1;if(fbMember[rows[pos]]&&g->system!=fbSystem)stars[fbSystem]+=g->fav?1:-1;if(!save(0))return 2;
    if(sorting==3&&tab!=2){int id=rows[pos];orderGames();rebuild();for(int z=0;z<count;z++)if(rows[z]==id){pos=z;break;}}}
