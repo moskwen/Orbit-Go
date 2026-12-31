@@ -910,7 +910,7 @@ func screenBatch() int {
 		return 10
 	}
 	fields := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
-	if len(fields) != 4 || fields[0] == "" || fields[1] == "" {
+	if len(fields) != 4 || fields[2] == "" || fields[3] == "" {
 		return 10
 	}
 	index, e := os.Open("index.tsv")
@@ -958,7 +958,7 @@ func screenBatch() int {
 		if e != nil {
 			continue
 		}
-		q := url.Values{"devid": {fields[0]}, "devpassword": {fields[1]}, "ssid": {fields[2]}, "sspassword": {fields[3]}, "softname": {"OrbitGo"}, "output": {"json"}, "systemeid": {id}, "romtype": {"rom"}, "romnom": {parts[1]}, "romtaille": {fmt.Sprint(stat.Size())}, "sha1": {hex.EncodeToString(h.Sum(nil))}}
+		q := url.Values{"devid": {fields[2]}, "devpassword": {fields[3]}, "ssid": {fields[0]}, "sspassword": {fields[1]}, "softname": {"OrbitGo"}, "output": {"json"}, "systemeid": {id}, "romtype": {"rom"}, "romnom": {parts[1]}, "romtaille": {fmt.Sprint(stat.Size())}, "sha1": {hex.EncodeToString(h.Sum(nil))}}
 		req, _ := http.NewRequest("GET", "https://api.screenscraper.fr/api2/jeuInfos.php?"+q.Encode(), nil)
 		hc := http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		resp, err := hc.Do(req)
