@@ -60,9 +60,17 @@ orbit_profile() {
     elif [ "$control" = 3 ]; then
         /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 18
     else
-        case "$GAME_LIB:$tags" in
-            mame2003_libretro.so:9|mame2003_libretro.so:1|fbneo_libretro.so:9|fbneo_libretro.so:1) /mnt/sdcard/bin/gsgparm -0 all -1 spin,A,B,dpad -k 22 ;;
-            mame2003_libretro.so:4|mame2003_libretro.so:12|fbneo_libretro.so:4|fbneo_libretro.so:12) /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 22 ;;
+        # MAME/FBNeo control hints are bit flags and can include rotation.
+        case "$GAME_LIB" in
+          mame*libretro.so|fbneo_libretro.so)
+            case "$tags" in ''|*[!0-9]*) tags=0 ;; esac
+            if [ "$((tags & 4))" -ne 0 ]; then
+              /mnt/sdcard/bin/gsgparm -0 all -1 tball,A,B,X,dpad -k 22
+              printf 'input_player1_mouse_index = "0"\ninput_player2_mouse_index = "0"\n' >> "$orbit_extra"
+            elif [ "$((tags & 3))" -ne 0 ]; then
+              /mnt/sdcard/bin/gsgparm -0 all -1 spin,A,B,dpad -k 22
+              printf 'input_player1_mouse_index = "0"\ninput_player2_mouse_index = "0"\n' >> "$orbit_extra"
+            fi ;;
         esac
     fi
     session_file=/sdcard/bin/OrbitUI/session

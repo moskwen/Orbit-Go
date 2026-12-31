@@ -8,6 +8,10 @@ A lightweight game launcher for the Atari GameStation Go. Built for the handheld
 
 - Game library with favorites, recent games, T9 search and controller profiles
 - Five library layouts, 25 fonts and coordinated visual presets
+- Expanded menu translations in five languages, with English, Spanish, French and German options
+- Arcade Explorer filters for spinner, paddle, trackball, vertical and pinball
+- Compact MAME control lookup covering 454 machine identifiers, including clones
+- Wi-Fi recovery attempts using the existing firmware configuration
 - Local artwork and video previews, with original system illustrations when covers are missing
 - RetroArch Net routing, ARMv7 core catalog, FBNeo and pinball collections
 - On-device media tools and ScreenScraper account entry
@@ -41,3 +45,22 @@ The project requires the compatible community SD layout. Direct boot depends on 
 The frontend uses SDL2 and C. The media helper uses Go. Build the native frontend with an SDL2 development environment and run `python3 frontend/check.py /path/to/orbit` from the frontend directory. The ARM executable targets 32-bit hard-float Linux.
 
 Community context and compatibility notes are in the [frontend documentation](frontend/README.md). Please report the firmware revision, display mode and steps to reproduce any issues. Remove credentials and personal data from logs before sharing.
+
+## Controls and network
+
+L/R switches library sections. Up/down changes the selection. Recent games
+shows the most recently launched titles. Open Settings → Arcade Explorer to
+filter the library, or use Control Studio to override a game’s controls.
+
+The control lookup was generated from a legacy MAME listxml file. It contains
+machine identifiers and control/orientation facts. Matching requires MAME
+short filenames. A MAME control type is a hint and does not guarantee FBNeo
+compatibility or the correct physical mapping. Regenerate the table with
+`python3 frontend/build-arcade-controls.py /path/to/mame.xml`. See the
+[MAME input documentation](https://docs.mamedev.org/techspecs/inputsystem.html).
+
+Orbit attempts Wi-Fi recovery when wlan0 has no link and IPv4 address. It
+reuses the firmware’s saved configuration when available and checks again
+once per minute while Orbit is running. Create `wifi-watch.off` in
+`bin/OrbitUI` to disable automatic recovery. The status icon indicates a local
+link, not internet access. Hardware validation is still required.

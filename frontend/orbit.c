@@ -26,7 +26,7 @@ typedef struct {char *path,*name;int system,fav,flags,rotate,flip,control,resume
 static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
-static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
+static char *tabs[]={"Consoles","Favoritos","Recentes","Ajustes"};
 static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de jogos e capas","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari"};
 static int diagnostic,testing,netAvailable,classic;
 static char *metadata[MAX];
@@ -73,6 +73,25 @@ static void scrollList(void){
  if(pos>=top+visible)top=pos-visible+1;
 }
 static unsigned char fbMember[MAX];
+#include "arcade-controls.h"
+static int arcadeMask(const char *path){
+ const char *slash=strchr(path,'/');if(!slash)return -1;
+ size_t folder=slash-path;
+ const char *groups[]={"mame","arcade","fbneo","finalburnneo","mame2003","mame2003plus","mame2000",NULL};
+ int ok=0;for(int i=0;groups[i];i++)if(strlen(groups[i])==folder&&!strncasecmp(path,groups[i],folder))ok=1;
+ if(!ok)return -1;
+ const char *base=strrchr(slash,'/');base=base?base+1:slash+1;
+ const char *dot=strrchr(base,'.');if(!dot||dot-base>=79)return -1;
+ char name[80];int len=dot-base;
+ for(int i=0;i<len;i++)name[i]=base[i]>='A'&&base[i]<='Z'?base[i]+32:base[i];
+ name[len]=0;
+ int lo=0,hi=sizeof(arcadeControls)/sizeof(arcadeControls[0]);
+ while(lo<hi){int mid=(lo+hi)/2,c=strcmp(name,arcadeControls[mid].name);
+  if(!c)return arcadeControls[mid].mask;
+  if(c<0)hi=mid;else lo=mid+1;
+ }
+ return -1;
+}
 static void addArcade(void){
  if(systems>=256)return;
  int hasFB=!((access("../OrbitNet/cores/fbneo_libretro.so",R_OK)&&access("../../retroarch/cores/fbneo_libretro.so",R_OK)));
@@ -128,6 +147,10 @@ static int load(void){
   games[total++]=(Game){strdup(p),strdup(n),systems-1,0,tag?atoi(tag):0,0,0,0}; sizes[systems-1]++;slots[slot(p)]=total;
  }
  fclose(f);addArcade();
+ for(int i=0;i<total;i++){
+  int mask=arcadeMask(games[i].path);
+  if(mask>=0)games[i].flags=(games[i].flags&~15)|mask;
+ }
  for(int j=0;j<2;j++){
   f=fopen(j?"recent.txt":"favorites.txt","r");if(!f)continue;
   while(fgets(line,sizeof line,f)){
@@ -378,7 +401,8 @@ static void draw(void){
  bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
  for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
  label(60,33,93,2,white,"ORBIT");label(155,33,60,2,a,"GO");
- snprintf(b,sizeof b,"%d SISTEMAS     /     %d JOGOS",systems,total);
+ const char *systemCounts[]={"%d SISTEMAS     /     %d JOGOS","%d SYSTEMS     /     %d GAMES","%d SISTEMAS     /     %d JUEGOS","%d SYSTÈMES     /     %d JEUX","%d SYSTEME     /     %d SPIELE"};
+ snprintf(b,sizeof b,systemCounts[uiLang],systems,total);
  label(220,33,270,0,muted,b);statusBar(a);
  box(26,62,748,1,0x334054);
  if(styling){appearanceView(a);sRenderPresent(r);return;}

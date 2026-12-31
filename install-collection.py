@@ -34,6 +34,8 @@ def restore_frontend(mode):
         run(ui / "upgrade16.py", sd, "--restore")
     elif mode == "card":
         run(ui / "update-card.py", sd, "--restore")
+    elif mode == "card17":
+        run(ui / "update-card17.py", sd, "--restore")
 
 if args.restore:
     if not record.is_file():
@@ -61,8 +63,12 @@ if not exe.exists():
     run(ui / "setup.py", sd)
     mode = "fresh"
 elif digest(exe) != digest(ui / "orbit-armhf"):
-    run(ui / "update-card.py", sd)
-    mode = "card"
+    if digest(exe) == "b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca":
+        run(ui / "update-card17.py", sd)
+        mode = "card17"
+    else:
+        run(ui / "update-card.py", sd)
+        mode = "card"
 
 try:
     run(ui / "install-retroarch.py", sd, args.payload)

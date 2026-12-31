@@ -4,8 +4,9 @@ import hashlib, os, shutil, sys
 ui = Path(sys.argv[1]) / "bin/OrbitUI"
 src = Path(__file__).resolve().parent
 backup = ui / "backup-visual-16"
-current = "b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca"
+current = "ca8db2712bdf08f9f3d73bd55a4fa327a50c06ab169f76107127083907bc189a"
 supported = {
+    "b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca",
     "0e92c4242293fa392a21406851835f968d8e9fa9317ece987cb4e3f73753626e",
     "bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13",
 }

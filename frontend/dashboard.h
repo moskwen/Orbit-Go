@@ -1,5 +1,8 @@
 // Dashboard reads only local telemetry. Missing sensors stay unknown.
 #include <time.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+#include <net/if.h>
 static int page,cursor,led,fetchInfo,wifiRefresh;
 static char details[6][512];
 static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
@@ -9,6 +12,19 @@ static int sensor(const char*path){
  FILE*f=fopen(path,"r");int n=-1;
  if(f){if(fscanf(f,"%d",&n)!=1)n=-1;fclose(f);}return n;
 }
+static int wifiLink(void){
+ struct ifaddrs *list=NULL;if(getifaddrs(&list))return -1;
+ int found=0,up=0,ip=0;
+ for(struct ifaddrs*p=list;p;p=p->ifa_next){
+  if(!p->ifa_name||strcmp(p->ifa_name,"wlan0"))continue;
+  found=1;if(p->ifa_flags&IFF_UP)up=1;
+  if(p->ifa_addr&&p->ifa_addr->sa_family==AF_INET&&(p->ifa_flags&IFF_UP))ip=1;
+ }
+ freeifaddrs(list);
+ int carrier=sensor("/sys/class/net/wlan0/carrier");
+ if(!found)return -1;
+ return up&&ip&&carrier!=0?1:0;
+}
 static void statusBar(int a){
  static char clock[16]="--:--",bat[20]="--";
  static int power=-1,wifi=-1;static Uint32 next;
@@ -17,11 +33,7 @@ static void statusBar(int a){
   power=sensor("/sys/class/power_supply/battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/axp20x-battery/capacity");
   if(power<0)power=sensor("/sys/class/power_supply/BAT0/capacity");
-  wifi=sensor("/sys/class/net/wlan0/carrier");
-  if(wifi<0){
-   FILE*fp=fopen("/proc/net/wireless","r");char ln[256];int level;
-   if(fp){while(fgets(ln,sizeof ln,fp))if(sscanf(ln," wlan0: %*s %*s %d",&level)==1)wifi=level!=0;fclose(fp);}
-  }
+  wifi=wifiLink();
   if(power<0||power>100){power=-1;strcpy(bat,"?");}else snprintf(bat,sizeof bat,"%d%%",power);
   time_t now=time(NULL);struct tm*t=localtime(&now);
   if(t&&t->tm_year>=120)strftime(clock,sizeof clock,"%H:%M",t);

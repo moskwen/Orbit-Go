@@ -1,11 +1,14 @@
-Orbit Go — idiomas
+Orbit Go — idiomas e controles
 
-Na lista de jogos, pressione MENU e escolha Aparência.
-Também pode abrir Ajustes → Aparência pelo carrossel.
-Desça até Idioma. Use esquerda/direita ou L/R para escolher.
-A ou B salva. START cancela.
+Na lista, MENU → Aparência → Idioma. Escolha com esquerda/direita
+ou L/R e pressione B para salvar. START cancela.
+L/R muda de seção na biblioteca. Cima/baixo muda a seleção.
+Recentes mostra os jogos abertos recentemente.
 
-Português / English / Español / Français / Deutsch
+Em Ajustes → Arcade Explorer, filtre por Spinner, Paddle, Trackball,
+Vertical ou Pinball. As marcações de arcade usam nomes de arquivos
+MAME e podem precisar de ajuste manual em Control Studio.
 
-Os rótulos principais são traduzidos. Algumas mensagens permanecem em português.
-Os textos estão compilados no executável orbit-armhf.
+O Wi-Fi tenta recuperar a rede salva usando o serviço do firmware.
+Para desativar a tentativa automática, crie wifi-watch.off nesta pasta.
+wifi-start.log registra apenas o resultado da tentativa inicial.

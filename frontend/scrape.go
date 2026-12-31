@@ -244,6 +244,14 @@ func main() {
 	if mode == "ssbatch" {
 		os.Exit(screenBatch())
 	}
+	if mode == "wifi-snapshot" {
+		fmt.Println(wifiSnapshot())
+		return
+	}
+	if mode == "wifi-watch" {
+		wifiWatch()
+		return
+	}
 	if mode == "wifi-keep" {
 		os.Exit(wifiKeep())
 	}
@@ -691,28 +699,87 @@ func wifiStatus(s string) int {
 	return 0
 }
 
-// Preserve the firmware's network manager and saved credentials. Only request
-// reconnection when the interface has no address and a supplicant is already running.
+// No SSID, credentials or addresses are written to logs.
+func wifiSnapshot() string {
+	iface, err := net.InterfaceByName("wlan0")
+	if err != nil {
+		return "offline"
+	}
+	if iface.Flags&net.FlagUp == 0 {
+		return "offline"
+	}
+	if carrier, err := os.ReadFile("/sys/class/net/wlan0/carrier"); err == nil && strings.TrimSpace(string(carrier)) == "0" {
+		return "offline"
+	}
+	if wifiAddress(iface) {
+		return "connected"
+	}
+	return "offline"
+}
+
+// Recover a missing link using the existing firmware configuration when available.
+// Reuse the firmware configuration and never stop an existing network manager.
 func wifiKeep() int {
+	if _, err := os.Stat("wifi-watch.off"); err == nil {
+		return 1
+	}
+	for i := 0; i < 5; i++ {
+		if wifiSnapshot() == "connected" {
+			fmt.Println("Wi-Fi com IP")
+			return 0
+		}
+		time.Sleep(time.Second)
+	}
 	iface, err := net.InterfaceByName("wlan0")
 	if err != nil {
 		fmt.Println("wlan0 indisponível")
 		return 1
 	}
-	for i := 0; i < 5; i++ {
-		if wifiAddress(iface) {
-			fmt.Println("Wi-Fi com endereço IP")
+	if iface.Flags&net.FlagUp == 0 {
+		runTool("ifconfig", "wlan0", "up")
+	}
+	if !strings.Contains(runTool("wpa_cli", "-i", "wlan0", "ping"), "PONG") {
+		if runTool("pidof", "wpa_supplicant") != "" {
+			fmt.Println("Gerenciador existente sem interface de controle")
+			return 1
+		}
+		cfg := "/oem/wpa_supplicant.conf"
+		if _, err := os.Stat(cfg); err != nil {
+			fmt.Println("Configuração do firmware indisponível")
+			return 1
+		}
+		runTool("wpa_supplicant", "-B", "-i", "wlan0", "-c", cfg)
+	} else {
+		runTool("wpa_cli", "-i", "wlan0", "reconnect")
+	}
+	for i := 0; i < 10; i++ {
+		if wifiSnapshot() == "connected" {
+			fmt.Println("Wi-Fi recuperado")
 			return 0
+		}
+		if i == 5 && runTool("pidof", "udhcpc") == "" && runTool("pidof", "dhcpcd") == "" &&
+			strings.Contains(runTool("wpa_cli", "-i", "wlan0", "status"), "wpa_state=COMPLETED") {
+			if _, err := exec.LookPath("udhcpc"); err == nil {
+				runTool("udhcpc", "-i", "wlan0", "-n", "-q", "-t", "3")
+			} else if _, err := exec.LookPath("dhcpcd"); err == nil {
+				runTool("dhcpcd", "-n", "wlan0")
+			}
 		}
 		time.Sleep(time.Second)
 	}
-	if !strings.Contains(runTool("wpa_cli", "-i", "wlan0", "ping"), "PONG") {
-		fmt.Println("Gerenciador Wi-Fi indisponível; use o menu do Atari")
-		return 1
+	fmt.Println("Wi-Fi sem IP após tentativa")
+	return 1
+}
+func wifiWatch() {
+	for {
+		time.Sleep(60 * time.Second)
+		if _, err := os.Stat("wifi-watch.off"); err == nil {
+			continue
+		}
+		if wifiSnapshot() != "connected" {
+			wifiKeep()
+		}
 	}
-	runTool("wpa_cli", "-i", "wlan0", "reconnect")
-	fmt.Println("Reconexão solicitada ao gerenciador existente")
-	return 0
 }
 func wifi(mode string) int {
 	iface, err := net.InterfaceByName("wlan0")

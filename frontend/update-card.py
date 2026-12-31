@@ -17,6 +17,7 @@ backup = ui / "backup-card-update"
 record = backup / "manifest.json"
 known = {
     "61f62f78721e1367eb5163c4e9b2a4767f0e48492cf763d78aaf7b0f19543196",
+    "b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca",
     "0e92c4242293fa392a21406851835f968d8e9fa9317ece987cb4e3f73753626e",
     "bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13",
 }
@@ -57,12 +58,12 @@ if digest(ui / "orbit-armhf") not in known:
 if backup.exists():
     sys.exit("Backup already exists; inspect it before updating")
 
-names = ["run.sh", "scrape-armhf", "orbit-armhf", "Orbit-idiomas.txt"]
+names = ["run.sh", "scrape-armhf", "orbit-armhf", "profile.sh", "Orbit-idiomas.txt"]
 names += [p.name for p in src.glob("*.font")]
 names += [p.name for p in src.glob("OFL-*.txt")]
 names = list(dict.fromkeys(names))
 # Existing fonts may be user-customized. Keep them unless absent.
-names = [n for n in names if n in ("run.sh", "scrape-armhf", "orbit-armhf") or not (ui / n).exists()]
+names = [n for n in names if n in ("run.sh", "scrape-armhf", "orbit-armhf", "profile.sh") or not (ui / n).exists()]
 for name in names:
     if not (src / name).is_file():
         sys.exit("Missing source: " + name)

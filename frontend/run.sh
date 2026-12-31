@@ -27,10 +27,14 @@ cp orbit-armhf /tmp/orbit-ui && chmod +x /tmp/orbit-ui || exit 1
 export GOMEMLIMIT=32MiB GOMAXPROCS=1
 sh scrape.sh arcade all || echo "Arcade scan unavailable"
 /tmp/orbit-ui --probe || { echo "probe failed"; exit 1; }
+sh scrape.sh wifi-snapshot all > /tmp/orbit-wifi-before
 killall -9 game game_720p 2>/dev/null
 # Ask the existing network manager to reconnect only if needed.
 # Keep startup responsive and never log network credentials.
 sh scrape.sh wifi-keep all >wifi-start.log 2>&1 &
+sh scrape.sh wifi-watch all >>wifi-start.log 2>&1 &
+wifi_watch_pid=$!
+trap 'kill "$wifi_watch_pid" 2>/dev/null' 0
 export GOMEMLIMIT=32MiB GOMAXPROCS=1 SSL_CERT_FILE=/sdcard/bin/OrbitUI/cacert.pem
 if [ ! -e titles.tsv ] && [ ! -e original.names ]; then
     sh scrape.sh titles all || echo "No local title cache"
