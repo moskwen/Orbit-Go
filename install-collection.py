@@ -36,6 +36,8 @@ def restore_frontend(mode):
         run(ui / "update-card.py", sd, "--restore")
     elif mode == "card18":
         run(ui / "update-card18.py", sd, "--restore")
+    elif mode == "card19":
+        run(ui / "update-card19.py", sd, "--restore")
 
 if args.restore:
     if not record.is_file():
@@ -63,9 +65,12 @@ if not exe.exists():
     run(ui / "setup.py", sd)
     mode = "fresh"
 elif digest(exe) != digest(ui / "orbit-armhf"):
-    if digest(exe) == "ca8db2712bdf08f9f3d73bd55a4fa327a50c06ab169f76107127083907bc189a":
-        run(ui / "update-card18.py", sd)
-        mode = "card18"
+    if digest(exe) in {
+        "ca8db2712bdf08f9f3d73bd55a4fa327a50c06ab169f76107127083907bc189a",
+        "80d5e27bc66e7f32e6ca4136e5a81d99c346596e69b937851c6ec45d64030cda",
+    }:
+        run(ui / "update-card19.py", sd)
+        mode = "card19"
     else:
         run(ui / "update-card.py", sd)
         mode = "card"

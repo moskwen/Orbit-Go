@@ -27,7 +27,7 @@ static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
 static char *tabs[]={"Consoles","Favoritos","Recentes","Ajustes"};
-static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de jogos e capas","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari"};
+static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de jogos e capas","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari","Video Studio"};
 static int diagnostic,testing,netAvailable,classic;
 static char *metadata[MAX];
 static pid_t scraping;
@@ -199,7 +199,7 @@ static int list(void){return searching||tab==1||tab==2||sys>=0||(!tab&&filter);}
 static void rebuild(void){
  count=0;
  if(searching){for(int i=0;i<total;i++)if(matches(games[order[i]].name))rows[count++]=order[i];}
- else if(tab==3)count=netAvailable?13:10;
+ else if(tab==3)count=netAvailable?14:11;
  else if(tab==2){count=nrecent;memcpy(rows,recent,count*sizeof(int));}
  else if(!tab&&filter){
   for(int i=0;i<total;i++){
@@ -347,12 +347,13 @@ static void showcover(int id){
 #include "planet.h"
 #include "systemart.h"
 #include "appearance.h"
+#include "video.h"
 static void ssRead(void);
 #include "dashboard.h"
 #include "wheel.h"
 #include "screenscraper.h"
 static void alternateList(int a){
- int layout=style[LAYOUT],id=rows[pos];char line[100];
+ int layout=style[LAYOUT],id=rows[pos],textSize=style[DENSITY]==0?0:1;char line[100];
  if(layout==2){
   glass(26,129,748,280);
   int cols=2,lines=visible/2;if(lines<1)lines=1;
@@ -360,7 +361,7 @@ static void alternateList(int a){
   for(int i=start;i<count&&i<start+lines*cols;i++){
    int x=30+(i-start)%cols*373,y=133+(i-start)/cols*(272/lines),h=272/lines;
    box(x,y,365,h-3,i==pos?a:panel);
-   label(x+10,y+h/2,338,1,i==pos?bg:white,games[rows[i]].name);
+   label(x+10,y+h/2,338,textSize,i==pos?bg:white,games[rows[i]].name);
   }
   showcover(-1);return;
  }
@@ -370,7 +371,7 @@ static void alternateList(int a){
   for(int i=start;i<count&&i<start+visible;i++){
    int h=280/visible,y=129+(i-start)*h;
    if(i==pos)box(26,y,748,h-1,a);
-   label(42,y+h/2,500,1,i==pos?bg:white,games[rows[i]].name);
+   label(42,y+h/2,500,textSize,i==pos?bg:white,games[rows[i]].name);
    label(570,y+h/2,185,0,i==pos?bg:muted,names[games[rows[i]].system]);
   }
   return;
@@ -386,7 +387,7 @@ static void alternateList(int a){
   int y=129+(i-top)*step;
   if(i==pos)box(x,y,382,step-1,a);
   else box(x+10,y+step-1,360,1,panel);
-  label(x+14,y+step/2,350,1,i==pos?bg:white,games[rows[i]].name);
+  label(x+14,y+step/2,350,textSize,i==pos?bg:white,games[rows[i]].name);
  }
  snprintf(line,sizeof line,"%s  /  %d",names[games[id].system],pos+1);
  label(left?40:445,390,310,1,a,line);
@@ -396,7 +397,7 @@ static void draw(void){
  uiLang=style[LANG];int a=accents[skin];char b[100];strong=style[WEIGHT];
  visible=(int[]){11,10,9,12,8}[style[SCALE]];
  percent=(int[]){100,100,100,90,110}[style[SCALE]];
- if(style[LAYOUT]==4&&list())visible=5;
+ if(list())visible=(int[]){14,10,7}[style[DENSITY]];
  faceKey=style[FACE]*5+style[SCALE];scrollList();
  bg=bases[skin];panel=blend(bg,a,.105f);sSetRenderDrawColor(r,bg>>16,bg>>8,bg,255);sRenderClear(r);backdrop(a);
  for(int i=0;i<3;i++){box(30+i*7,25-i*3,4,16+i*3,i==0?a:i==1?0x88abbc:white);}
@@ -406,6 +407,7 @@ static void draw(void){
  label(220,33,270,0,muted,b);statusBar(a);
  box(26,62,748,1,0x334054);
  if(styling){appearanceView(a);sRenderPresent(r);return;}
+ if(videoStudio){videoView(a);sRenderPresent(r);return;}
  if(searching){
   label(28,91,234,2,a,*digits?digits:"Busca T9");
   label(273,91,501,0,muted,"2 ABC   3 DEF   4 GHI   5 JKL   6 MNO   7 PQRS   8 TUV   9 WXYZ");
@@ -439,8 +441,8 @@ static void draw(void){
    box(34,mid-8,3,16,bg);
   }else box(36,y+step-1,365,1,0x233046);
   int id=list()?rows[i]:0;
-  const char*t=tab==3?options[!netAvailable&&i>=8?(i==8?10:12):i]:list()?games[id].name:names[i];
-  label(44,mid,list()&&!games[id].fav&&tab!=2?352:270,1,fg,t);
+  const char*t=tab==3?options[settingIndex(i)]:list()?games[id].name:names[i];
+  label(44,mid,list()&&!games[id].fav&&tab!=2?352:270,list()&&style[DENSITY]==0?0:1,fg,t);
   b[0]=0;
   if(tab==2){char path[600];snprintf(b,sizeof b,"%s",games[id].resume&&checkpoint(&games[id],path,sizeof path)?"SALVO":"ABRIR");}
   else if(tab==3&&netAvailable&&i==8)snprintf(b,sizeof b,"%s",classic?"Antigo":"Net");
@@ -473,6 +475,7 @@ static void draw(void){
 static int action(int k){
  if(page>=8)return ssAction(k);
  if(styling){editAppearance(k);return 0;}
+ if(videoStudio){videoAction(k);return 0;}
  if(k==8)k=2;
  if(k==9)k=5;
  if(quick){quickAction(k);return 0;}
@@ -483,9 +486,13 @@ static int action(int k){
   popup=0;quick=1;quickRow=0;notice="";return 0;
  }
  if(k==13)k=6;
- // Shoulder buttons always switch library sections, even in Settings.
- // Up/down remain responsible for moving the selection.
- if(k==2||k==5)k=k==2?30:31;
+ // Keep shoulders distinct from D-pad and analog horizontal events.
+ if(k==2||k==5){
+  if(!page&&!popup&&!searching){
+   filter=0;tab=(tab+(k==2?3:1))%4;sys=-1;pos=top=0;rebuild();return 0;
+  }
+  k=k==2?30:31;
+ }
  if(page)return pageAction(k);
  if(!popup&&!list()&&tab==0&&(k==0||k==6)){
   if(k==0){searching=1;digits[0]=0;}else tab=3;
@@ -535,7 +542,12 @@ static int action(int k){
  if(k==6&&list()&&count){popup=1;choice=0;notice="";return 0;}
  if(k==4&&!tab){sys=-1;filter=(filter+1)%6;pos=top=0;rebuild();return 0;}
 
- if(k==30||k==31){filter=0;tab=(tab+(k==30?3:1))%4;sys=-1;pos=top=0;}
+ if(k==30||k==31){
+  if(count&&tab!=3){
+   int step=list()&&count>10?10:1;
+   pos=(pos+count+(k==30?-step:step))%count;scrollList();
+  }
+ }
  else if(k==3){
   if(filter){filter=pos=top=0;}else if(sys>=0){pos=sys;sys=-1;top=0;}
   else if(tab){tab=pos=top=0;}
@@ -547,6 +559,8 @@ static int action(int k){
    if(sorting==3&&tab!=2){int id=rows[pos];orderGames();rebuild();for(int z=0;z<count;z++)if(rows[z]==id){pos=z;break;}}}
   if(k==1){
    if(tab==3){
+    int opt=settingIndex(pos);
+    if(opt==13){videoStudio=1;videoRow=0;notice="";return 0;}
     if(pos==(netAvailable?10:8)){page=6;cursor=0;notice="";return 0;}
     if(pos==11&&netAvailable){readCores();page=7;cursor=0;notice="";return 0;}
     if(pos==8&&netAvailable){
@@ -580,6 +594,26 @@ static int action(int k){
  }
  rebuild();return 0;
 }
+// Analog stick navigation uses hysteresis and a slow initial repeat.
+static int axisDir[2];
+static Uint32 axisNext[2];
+static int axisEvent(int axis,int value){
+ if(axis<0||axis>1)return -1;
+ if(abs(value)<10000){axisDir[axis]=0;return -1;}
+ if(abs(value)<18000)return -1;
+ int dir=value<0?-1:1;
+ if(axisDir[axis]==dir)return -1;
+ axisDir[axis]=dir;axisNext[axis]=sGetTicks()+360;
+ return axis?(dir<0?29:32):(dir<0?30:31);
+}
+static int axisRepeat(void){
+ Uint32 now=sGetTicks();
+ for(int axis=0;axis<2;axis++)if(axisDir[axis]&&SDL_TICKS_PASSED(now,axisNext[axis])){
+  axisNext[axis]=now+110;
+  return axis?(axisDir[axis]<0?29:32):(axisDir[axis]<0?30:31);
+ }
+ return -1;
+}
 static void *sym(void*h,const char*n){void*p=dlsym(h,n);if(!p){fprintf(stderr,"%s\n",dlerror());exit(2);}return p;}
 int main(int argc,char**argv){
  setvbuf(stderr,NULL,_IONBF,0);
@@ -588,10 +622,10 @@ int main(int argc,char**argv){
  led=sensor("lights");if(led<0||led>4)led=0;readTuning();
  if(load()){perror("index.tsv");return 2;}
  fprintf(stderr,"index: %d games, %d systems\n",total,systems);
- loadTitles();readAppearance();initBrowse();srand((unsigned)time(NULL));rebuild();
+ loadTitles();readAppearance();readVideo();initBrowse();srand((unsigned)time(NULL));rebuild();
  if(argc==2&&!strcmp(argv[1],"--probe"))return 0;
  if(argc==3&&!strcmp(argv[1],"--test")){testing=1;
-  for(char*p=argv[2];*p;p++){int k=*p>='0'&&*p<='9'?(*p=='0'?23:20-3*((*p-'1')/3)+(*p-'1')%3):*p=='m'?13:*p=='<'?2:*p=='>'?5:*p=='w'?7:*p=='y'?4:*p=='s'?6:*p=='a'?1:*p=='x'?0:*p=='b'?3:*p=='r'?31:*p=='l'?30:*p=='d'?32:29;int v=action(k);if(v)return v;}
+  for(char*p=argv[2];*p;p++){int k=*p>='0'&&*p<='9'?(*p=='0'?23:20-3*((*p-'1')/3)+(*p-'1')%3):*p=='m'?13:*p=='<'?2:*p=='>'?5:*p=='w'?7:*p=='y'?4:*p=='s'?6:*p=='a'?1:*p=='x'?0:*p=='b'?3:*p=='r'?5:*p=='l'?2:*p=='h'?30:*p=='j'?31:*p=='d'?32:29;int v=action(k);if(v)return v;}
   printf("%d %d %d %d\n",tab,pos,count,nfav);return 0;
  }
 #ifdef __APPLE__
@@ -628,6 +662,7 @@ int main(int argc,char**argv){
   if(!strcmp(argv[2],"tron")||!strcmp(argv[2],"clip"))skin=3;
   if(!strcmp(argv[2],"appearance")||!strcmp(argv[2],"appearance2")){skin=3;styling=1;styleRow=3;frame=!strcmp(argv[2],"appearance")?38:48;}
   if(!strcmp(argv[2],"wheel")){sys=-1;pos=systems>4?3:0;skin=3;compact=0;frame=44;rebuild();}
+  if(!strcmp(argv[2],"video-studio")){videoStudio=1;videoAspect=2;videoBezel=2;style[LANG]=1;}
   if(!strcmp(argv[2],"cores")){readCores();page=7;cursor=0;}
   if(!strcmp(argv[2],"account")){ssRead();page=8;cursor=0;}
   if(!strcmp(argv[2],"wifi")){page=6;cursor=0;}
@@ -675,13 +710,19 @@ int main(int argc,char**argv){
   }
   now=sGetTicks();
   int wait=animate?(SDL_TICKS_PASSED(now,nextFrame)?1:(int)(nextFrame-now)):10000;
+  if(axisDir[0]||axisDir[1]){if(wait>70)wait=70;}
   if(!sWaitEventTimeout(&e,scraping?300:wait)){
+   int repeat=axisRepeat();
+   if(repeat>=0&&!diagnostic&&!scraping){
+    last=sGetTicks();result=action(repeat);if(result)break;draw();continue;
+   }
    if(!animate&&!scraping)draw();
    if(scraping&&batch){updateProgress();draw();}
    continue;
   }
   int k=-1;
   if(e.type==SDL_JOYDEVICEADDED){sJoystickOpen(e.jdevice.which);continue;}
+  if(e.type==SDL_JOYDEVICEREMOVED){axisDir[0]=axisDir[1]=0;continue;}
   if(e.type==SDL_QUIT){fprintf(stderr,"SDL quit event\n");break;}
   if(diagnostic){
    if(e.type==SDL_JOYBUTTONDOWN){
@@ -699,10 +740,8 @@ int main(int argc,char**argv){
   if(e.type==SDL_JOYHATMOTION){
    int v=e.jhat.value;k=v&SDL_HAT_UP?29:v&SDL_HAT_DOWN?32:v&SDL_HAT_LEFT?30:v&SDL_HAT_RIGHT?31:-1;
   }
-  if(e.type==SDL_JOYAXISMOTION&&e.jaxis.axis<2&&!dial){
-   static int held[2];int j=e.jaxis.axis,v=e.jaxis.value;
-   if(abs(v)<8000)held[j]=0;
-   if(!held[j]&&abs(v)>20000){held[j]=1;k=j?(v<0?29:32):(v<0?30:31);}
+  if(e.type==SDL_JOYAXISMOTION&&e.jaxis.axis<2){
+   k=axisEvent(e.jaxis.axis,e.jaxis.value);
   }
   if(e.type==SDL_MOUSEMOTION&&!popup){
    if(ball)dy+=invertY?-e.motion.yrel:e.motion.yrel;

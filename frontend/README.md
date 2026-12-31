@@ -1,3 +1,11 @@
+## Orbit 0.19 — lista e vídeo
+
+Em Ajustes → Aparência → Densidade da lista, escolha Compacta (14 jogos), Confortável (10) ou Espaçada (7). O tamanho da fonte continua em Aparência → Tamanho.
+
+Em Ajustes → Video Studio, altere Proporção e Moldura com esquerda/direita ou A. Esticado preenche a tela. As molduras Grafite, Neon e Âmbar estão disponíveis para 4:3, 8:7 e 3:4. Escolher uma moldura com outra proporção seleciona 4:3. As opções são globais para jogos libretro iniciados pelo Orbit. O padrão preserva as configurações existentes. Os acabamentos substituem o overlay de controles quando selecionados. A resolução de referência das molduras é 1024×600. O resultado depende do driver e do firmware, especialmente em HDMI e com rotação.
+
+Para atualizar cartões 0.17 ou 0.18, use `python3 update-card19.py /Volumes/atari` nesta pasta. Para restaurar, acrescente `--restore`. A atualização verifica os arquivos anteriores e mantém uma cópia em bin/OrbitUI/backup-video-19. O instalador completo também reconhece essas versões.
+
 # Orbit Go 0.14 alpha
 
 Em Ajustes → Scraper de jogos e capas → Conta ScreenScraper, informe usuário e senha pelo teclado do aparelho. START salva cada campo. Depois selecione Buscar capas da biblioteca. O serviço recebe nome, tamanho e SHA-1 do arquivo para identificar o jogo. A busca preserva capas existentes e usa uma consulta por vez. B cancela a operação.
@@ -14,7 +22,7 @@ Em Ajustes → Catálogo de cores, consulte 204 entradas do [índice ARMv7 da co
 
 No perfil Net existente, confira libretro_info_path apontando para /mnt/sdcard/bin/OrbitNet/info e core_updater_show_experimental_cores ativado. O gerador já inclui esses ajustes. O instalador abaixo conserva a configuração existente. O RetroArch clássico permanece separado. A inicialização direta depende do [patch de boot do firmware](https://forums.atariage.com/topic/389461-manual-firmware-patching-guide-atari-gamestation-go/).
 
-Aparência oferece 23 fontes, cinco tamanhos e 16 fundos. A lista mostra de 8 a 12 linhas. Só uma fonte fica ativa. O cache comporta 48 texturas de texto. Os novos atlas foram gerados com atlas.c a partir de [Google Fonts](https://github.com/google/fonts), com as licenças OFL incluídas. Imagens de teste geradas no Mac. Validação no console pendente.
+Aparência oferece 23 fontes, cinco tamanhos e 16 fundos. A densidade da lista pode ser ajustada em Aparência. Só uma fonte fica ativa. O cache comporta 48 texturas de texto. Os novos atlas foram gerados com atlas.c a partir de [Google Fonts](https://github.com/google/fonts), com as licenças OFL incluídas. Imagens de teste geradas no Mac. Validação no console pendente.
 
 Crie Games/Pinball e Games/Ports se necessário. Pinball reúne os títulos marcados e Balls of Steel. Na pasta Pinball, ZIP e DOSZ usam DOSBox Pure. NES, GB, GBC, GBA, SFC, SMC, MD e GEN usam o core do console correspondente. As exceções de arcade pbaction.zip, pbactio2.zip, pinbo.zip e pinbos.zip usam [MAME 2000](https://github.com/libretro/mame2000-libretro) no Net quando instalado e MAME 2003 nos demais casos. Use conjuntos correspondentes ao core selecionado (0.37b5 para MAME 2000). Mesas VPX não estão incluídas. Ports reúne Doom, os pacotes Wolfenstein_3D com VSWAP e arquivos WAD, DOSZ e dados de ECWolf (WL1, WL6, SDM e SOD) em Games/Ports. Use apenas o arquivo de entrada de cada conjunto nessa pasta. Jogos podem precisar de arquivos adicionais. O launcher não executa scripts de PortMaster.
 

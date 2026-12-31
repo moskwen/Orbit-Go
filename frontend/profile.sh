@@ -32,6 +32,34 @@ orbit_profile() {
     case "$GAME_LIB" in *_libretro.so) ;; *) return;; esac
     orbit_extra=/tmp/orbit-extra.cfg
     printf 'config_save_on_exit = "false"\n' > "$orbit_extra" || return
+    # Apply Orbit's video choices to both RetroArch engines.
+    video_file=/sdcard/bin/OrbitUI/video.cfg
+    if [ -r "$video_file" ] && read -r aspect bezel < "$video_file"; then
+        ratio=
+        shape=
+        case "$aspect" in
+          1) ratio=23 ;;
+          2) ratio=0; shape=4x3 ;;
+          3) ratio=15; shape=8x7 ;;
+          4) ratio=8; shape=3x4 ;;
+          5) ratio=1 ;;
+          6) ratio=21 ;;
+        esac
+        if [ -n "$ratio" ]; then
+            printf 'aspect_ratio_index = "%s"\nvideo_force_aspect = "true"\nvideo_scale_integer = "false"\n' "$ratio" >> "$orbit_extra"
+            case "$bezel" in
+              1) finish=graphite ;; 2) finish=neon ;; 3) finish=amber ;; *) finish= ;;
+            esac
+            image="/sdcard/bin/OrbitUI/bezel-${finish}-${shape}.png"
+            if [ -n "$finish" ] && [ -n "$shape" ] && [ -r "$image" ]; then
+                overlay=/tmp/orbit-bezel.cfg
+                printf 'overlays = 1\noverlay0_overlay = "%s"\noverlay0_full_screen = true\noverlay0_descs = 0\n' "$image" > "$overlay"
+                printf 'input_overlay_enable = "true"\ninput_overlay_enable_autopreferred = "false"\ninput_overlay_opacity = "1.0"\ninput_overlay = "%s"\n' "$overlay" >> "$orbit_extra"
+            else
+                printf 'input_overlay_enable = "false"\n' >> "$orbit_extra"
+            fi
+        fi
+    fi
     case "$turn" in
         1) rotation=1; directions="31 30 29 32" ;;
         2) rotation=3; directions="30 31 32 29" ;;

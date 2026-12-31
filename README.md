@@ -7,7 +7,8 @@ A lightweight game launcher for the Atari GameStation Go. Built for the handheld
 ## Features
 
 - Game library with favorites, recent games, T9 search and controller profiles
-- Five library layouts, 25 fonts and coordinated visual presets
+- Five library layouts, 25 fonts, coordinated visual presets and three list densities
+- Video Studio with stretched, 4:3, 8:7, vertical 3:4 and 16:9 options, plus original graphite, neon and amber bezels
 - Expanded menu translations in five languages, with English, Spanish, French and German options
 - Arcade Explorer filters for spinner, paddle, trackball, vertical and pinball
 - Compact MAME control lookup covering 454 machine identifiers, including clones
@@ -69,3 +70,5 @@ For boot-time Wi-Fi, Orbit waits for wlan0 and can invoke the firmware's
 S66load_wifi_modules script once if the interface is absent. Recovery
 also checks for a default route. This is experimental and requires testing
 on the device. No firmware files are modified on the SD.
+
+Video Studio applies gameplay settings when launching through Orbit. Bezel support depends on the RetroArch video and overlay drivers and the device firmware. Hardware validation is pending.

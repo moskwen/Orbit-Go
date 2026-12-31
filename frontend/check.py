@@ -58,7 +58,7 @@ with TemporaryDirectory() as tmp:
     run('lddddddada','',44)
     assert (root/'lights').read_text().strip()=='1'
     (root/'state').unlink()
-    run('ldaaaa','3 1 10 0')
+    run('ldaaaa','3 1 11 0')
     assert (root/'state').read_text().split()[0]=='4'
     print('OK: Arcade Explorer, LED Studio, themes')
 
@@ -66,12 +66,16 @@ with TemporaryDirectory() as tmp:
     (root/'index.tsv').write_text(''.join(f'NES\tNES/Game{i}.zip\tGame{i}\t0\n' for i in range(22)))
     run('>','1 0 0 0')
     run('><','0 0 1 0')
-    run('<','3 0 10 0')
-    run('<d','3 1 10 0')
+    run('<','3 0 11 0')
+    run('<d','3 1 11 0')
     run('<d>','0 0 1 0')
     run('>>>d<','2 0 0 0')
     run('a>','1 0 0 0')
-    print('OK: L/R switches sections; up/down selects options')
+    run('ah','0 12 22 0')
+    run('aj','0 10 22 0')
+    run('ad','0 1 22 0')
+    run('>d','1 0 0 0')
+    print('OK: shoulders switch sections; joystick moves within the section')
     (root/'index.tsv').write_text('NES\tNES/Zebra.nes\tZebra\t0\nNES\tNES/Atlas.nes\tAtlas\t0\n')
     run('m','0 0 1 0')
     assert (root/'browse.cfg').read_text().strip()=='1 0'
@@ -93,3 +97,32 @@ with TemporaryDirectory() as tmp:
         result=sp.check_output(['sh','-c',routing+'\necho "$GAME_LIB"','sh','','','','/sdcard/Games/'+path],text=True)
         assert result.strip()==core+'_libretro.so',result
     print('OK: Pinball and Ports routing')
+
+with TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    (root/'index.tsv').write_text('NES\tNES/Test.nes\tTest\t0\n')
+    def keys(seq):
+        result=sp.run([exe,'--test',seq],cwd=root,text=True,capture_output=True)
+        assert result.returncode==0,(seq,result.stderr)
+    keys('<'+'d'*10+'ajj d'.replace(' ','')+'jb')
+    assert (root/'video.cfg').read_text().strip()=='2 1'
+    keys('<'+'d'*10+'ahb')
+    assert (root/'video.cfg').read_text().strip()=='1 0'
+    keys('<dd a'.replace(' ','')+'d'*10+'js')
+    assert (root/'appearance.cfg').read_text().split()[-1]=='1'
+    print('OK: Video Studio aspect and bezel persistence; list density')
+
+with TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    ui=root/'bin/OrbitUI'
+    ui.mkdir(parents=True)
+    (ui/'video.cfg').write_text('3 2\n')
+    (ui/'bezel-neon-8x7.png').write_bytes(b'test')
+    (ui/'launch').write_text('0 0 0 0\n')
+    script=(src/'profile.sh').read_text().replace('/sdcard',tmp).replace('/tmp/orbit-extra.cfg',tmp+'/extra.cfg').replace('/tmp/orbit-bezel.cfg',tmp+'/bezel.cfg').replace('/mnt'+tmp,'/mnt'+tmp)
+    script=script.replace('/mnt'+tmp+'/bin/gsgparm','true')
+    sp.run(['sh','-c',script,'sh'],env={**__import__('os').environ,'GAME_LIB':'fceumm_libretro.so'},check=True)
+    extra=(root/'extra.cfg').read_text()
+    assert 'aspect_ratio_index = "15"' in extra and 'input_overlay_enable = "true"' in extra
+    assert str(ui/'bezel-neon-8x7.png') in (root/'bezel.cfg').read_text()
+    print('OK: bezel configuration passed to RetroArch')

@@ -58,7 +58,7 @@ if digest(ui / "orbit-armhf") not in known:
 if backup.exists():
     sys.exit("Backup already exists; inspect it before updating")
 
-names = ["run.sh", "scrape-armhf", "orbit-armhf", "profile.sh", "Orbit-idiomas.txt"]
+names = [p.name for p in src.glob("bezel-*.png")] + ["run.sh", "scrape-armhf", "orbit-armhf", "profile.sh", "Orbit-idiomas.txt"]
 names += [p.name for p in src.glob("*.font")]
 names += [p.name for p in src.glob("OFL-*.txt")]
 names = list(dict.fromkeys(names))

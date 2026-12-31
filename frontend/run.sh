@@ -83,5 +83,5 @@ while :; do
         *) break ;;
     esac
 done
-rm -f /tmp/orbit-choice /tmp/orbit-ui /tmp/orbit-preview /tmp/orbit-scrape /tmp/orbit-extra.cfg
+rm -f /tmp/orbit-choice /tmp/orbit-ui /tmp/orbit-preview /tmp/orbit-scrape /tmp/orbit-extra.cfg /tmp/orbit-bezel.cfg
 /usr/bin/uiswitch.sh
