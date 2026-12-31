@@ -18,7 +18,21 @@ Experimental. Desktop rendering and automated navigation tests pass. Hardware va
 
 ## Installation
 
-See [frontend documentation](frontend/README.md) for the existing installation paths and limitations. For a card with the account update, `python3 frontend/upgrade16.py /Volumes/atari` installs the visual update. Use `--restore` to restore the previous executable. Back up the card first. Firmware and game files are not modified.
+The complete local distribution includes the RetroArch Net 1.22.2 ARMv7 payload and its corresponding source. Extract the archive on your computer and run
+
+```sh
+python3 install-collection.py /Volumes/atari
+```
+
+To restore the previous RetroArch configuration and frontend executable, run
+
+```sh
+python3 install-collection.py /Volumes/atari --restore
+```
+
+Back up the card first. The installer checks the payload checksum and supported frontend version. It preserves games, saves and existing cores. A fresh frontend restore reverts the launch script and removes its launch trigger, while retaining the OrbitUI backup files. The repository contains source and installer scripts. A separately supplied payload directory containing `retroarch-net` and `SHA256SUMS.json` is required to install from source. See `source/BUILD.md` in the complete distribution for build instructions.
+
+The RetroArch core downloader uses a community ARMv7 catalog. Availability and ABI compatibility vary by core. The bundled executable and gamepad mappings still need validation on the device. See [frontend documentation](frontend/README.md) for other installation paths and limitations.
 
 The project requires the compatible community SD layout. Direct boot depends on the firmware patch. See [boot notes](BOOT.md).
 

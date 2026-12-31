@@ -14,10 +14,10 @@ def copy(a,b):
  if digest(a)!=digest(t):raise IOError(t)
  os.replace(t,b)
 if '--restore' in sys.argv:
- if digest(ui/'orbit-armhf')!='bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13' or digest(backup/'orbit-armhf')!='0e92c4242293fa392a21406851835f968d8e9fa9317ece987cb4e3f73753626e':sys.exit('Versão diferente')
+ if digest(ui/'orbit-armhf')!='bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13' or digest(backup/'orbit-armhf')!='b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca':sys.exit('Versão diferente')
  copy(backup/'orbit-armhf',ui/'orbit-armhf')
  sys.exit()
-if backup.exists() or digest(ui/'orbit-armhf')!='0e92c4242293fa392a21406851835f968d8e9fa9317ece987cb4e3f73753626e' or digest(src/'orbit-armhf')!='bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13':sys.exit('Versão diferente')
+if backup.exists() or digest(ui/'orbit-armhf')!='b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca' or digest(src/'orbit-armhf')!='bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13':sys.exit('Versão diferente')
 backup.mkdir()
 copy(ui/'orbit-armhf',backup/'orbit-armhf')
 copy(src/'orbit-armhf',ui/'orbit-armhf')

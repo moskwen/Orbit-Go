@@ -22,12 +22,12 @@ static void wheel(int a){
  box(68+(count>1?(300-width)*pos/(count-1):0),397,width,4,a);
 }
 static void quickView(int a){
- const char*items[]={"Ficha do jogo","Surpreenda-me","Ordenar","Media Center","Control Studio"};
+ const char*items[]={"Ficha do jogo","Surpreenda-me","Ordenar","Media Center","Control Studio","Testar controles","Aparência"};
  box(25,124,391,291,bg);box(25,124,391,3,a);
  label(41,151,338,0,a,"OPÇÕES DA LISTA");
- for(int i=0;i<5;i++){
-  int y=193+i*43,fg=i==quickRow?bg:white;
-  if(i==quickRow)box(33,y-19,372,38,a);
+ for(int i=0;i<7;i++){
+  int y=176+i*33,fg=i==quickRow?bg:white;
+  if(i==quickRow)box(33,y-15,372,30,a);
   label(46,y,332,1,fg,items[i]);
   if(i==2)label(228,y,174,0,tab==2?fg:i==quickRow?bg:a,tab==2?"Recentes":orders[sorting]);
  }
@@ -36,7 +36,7 @@ static void quickView(int a){
 static void quickAction(int k){
  notice="";
  if(k==3||k==13||k==6){quick=0;return;}
- if(k==29||k==32){quickRow=(quickRow+(k==29?4:1))%5;return;}
+ if(k==29||k==32){quickRow=(quickRow+(k==29?6:1))%7;return;}
  if(quickRow==2&&(k==1||k==30||k==31||k==2||k==5)){
   if(tab==2){notice="Ordem fixa por último uso";return;}
   int prev=sorting;sorting=(sorting+(k==30||k==2?3:1))%4;
@@ -49,6 +49,8 @@ static void quickAction(int k){
   if(count>1)pos=(pos+1+rand()%(count-1))%count;
   rebuild();return;
  }
+ if(quickRow==5){diagnostic=1;return;}
+ if(quickRow==6){styling=1;styleRow=0;previousSkin=skin;preset=0;memcpy(previous,style,sizeof style);return;}
  if(quickRow==4){popup=1;choice=0;return;}
  page=quickRow==0?4:5;cursor=0;readInfo(&games[rows[pos]]);
  if(page==4&&!testing&&!details[0][0]&&!details[1][0]&&!details[3][0])fetch(&games[rows[pos]],"info");
