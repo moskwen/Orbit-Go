@@ -20,10 +20,11 @@ static void ssDraw(int a){
  box(20,65,760,391,bg);box(26,70,748,2,a);
  label(40,100,700,2,a,page==8?"Conta ScreenScraper":"Teclado");
  if(page==8){
-  for(int i=0;i<5;i++){
-   int y=145+i*48;if(cursor==i)box(38,y-19,720,38,a);
-   label(50,y,410,1,cursor==i?bg:white,ssFields[i]);
-   if(i<4)label(475,y,260,0,cursor==i?bg:muted,*ssValues[i]?"Configurado":"Vazio");
+  for(int i=0;i<3;i++){
+   int field=i==2?4:i;
+   int y=145+i*60;if(cursor==i)box(38,y-19,720,38,a);
+   label(50,y,410,1,cursor==i?bg:white,ssFields[field]);
+   if(i<2)label(475,y,260,0,cursor==i?bg:muted,*ssValues[i]?"Configurado":"Vazio");
   }
   label(42,425,710,0,a,*notice?notice:"A Editar / executar    B Voltar");
  }else{
@@ -43,10 +44,10 @@ static void ssDraw(int a){
 static int ssAction(int k){
  if(page==8){
   if(k==3||k==6){page=3;cursor=3;return 0;}
-  if(k==29||k==32)cursor=(cursor+5+(k==29?-1:1))%5;
+  if(k==29||k==32)cursor=(cursor+3+(k==29?-1:1))%3;
   if(k==1){
-   if(cursor<4){ssField=cursor;strcpy(ssEdit,ssValues[ssField]);ssKey=0;page=9;}
-   else if(!*ssValues[2]||!*ssValues[3])notice="Configure as credenciais de desenvolvedor.";
+   if(cursor<2){ssField=cursor;strcpy(ssEdit,ssValues[ssField]);ssKey=0;page=9;}
+   else if(!*ssValues[2]||!*ssValues[3])notice="Orbit precisa das credenciais do aplicativo.";
    else{
     batch=1;fetchInfo=0;unlink("media.progress");notice="Buscando capas...";scraping=fork();
     if(!scraping){execl("/bin/sh","sh","scrape.sh","ssbatch","all",(char*)NULL);_exit(7);}

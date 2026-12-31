@@ -1,8 +1,8 @@
 # Orbit Go 0.14 alpha
 
-Em Ajustes → Scraper de jogos e capas → Conta ScreenScraper, informe usuário, senha, ID e senha de desenvolvedor pelo teclado do aparelho. START salva cada campo. Depois selecione Buscar capas da biblioteca. O serviço recebe nome, tamanho e SHA-1 do arquivo para identificar o jogo. A busca preserva capas existentes e usa uma consulta por vez. B cancela a operação.
+Em Ajustes → Scraper de jogos e capas → Conta ScreenScraper, informe usuário e senha pelo teclado do aparelho. START salva cada campo. Depois selecione Buscar capas da biblioteca. O serviço recebe nome, tamanho e SHA-1 do arquivo para identificar o jogo. A busca preserva capas existentes e usa uma consulta por vez. B cancela a operação.
 
-A [API ScreenScraper](https://www.screenscraper.fr/webapi2.php) exige credenciais de desenvolvedor. Configure as suas credenciais autorizadas. A conta de usuário é opcional conforme o serviço. As credenciais ficam em screenscraper.cfg no cartão em texto simples. Evite compartilhar esse arquivo. A autenticação real depende da conta e ainda precisa ser testada no aparelho.
+A [API ScreenScraper](https://www.screenscraper.fr/webapi2.php) exige credenciais de desenvolvedor. O aplicativo ainda precisa de credenciais próprias de desenvolvedor autorizadas. A configuração avançada existente usa quatro linhas em screenscraper.cfg, com ID do aplicativo, senha do aplicativo, usuário e senha. Sem o registro do aplicativo, a busca ScreenScraper permanece indisponível. O scraper Libretro continua disponível em Media Center. A conta de usuário é opcional conforme o serviço. As credenciais ficam em screenscraper.cfg no cartão em texto simples. Evite compartilhar esse arquivo. A autenticação real depende da conta e ainda precisa ser testada no aparelho.
 
 Aparência oferece 25 fontes, 19 fundos e seleção de idioma em português, inglês, espanhol, francês e alemão. A tradução cobre os principais rótulos da interface. Algumas mensagens permanecem em português. L/R ajustam opções em Aparência e navegam nas opções de Ajustes.
 
