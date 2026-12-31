@@ -4,7 +4,7 @@ static int page,cursor,led,fetchInfo,wifiRefresh;
 static char details[6][512];
 static const char*leds[]={"Automático","Essenciais","Arcade","Pinball","Completo"};
 static const char*media[]={"Importar este jogo","Importar sistema","Buscar capa online","Buscar até 20 capas","Vídeos locais","Atualizar ficha"};
-static const char*heading[]={"","Arcade Explorer","LED Studio","Scraper de títulos","Game Info","Media Center","Wi-Fi","Cores ARMv7"};
+static const char*heading[]={"","Arcade Explorer","LED Studio","Scraper de jogos e capas","Game Info","Media Center","Wi-Fi","Cores ARMv7"};
 static int sensor(const char*path){
  FILE*f=fopen(path,"r");int n=-1;
  if(f){if(fscanf(f,"%d",&n)!=1)n=-1;fclose(f);}return n;
@@ -101,10 +101,10 @@ static void dashboard(int a){
  }
  if(page>=4)label(347,100,416,1,white,games[rows[pos]].name);
  if(page==3){
-  const char*items[]={"Ler gamelist.xml e limpar nomes","Buscar títulos online","Restaurar nomes originais"};
-  const char*subtitle[]={"Usa os dados e nomes do cartão.","Baixa catálogos do Libretro. Wi-Fi necessário.","Volta aos títulos do índice, sem mudar as ROMs."};
-  for(int j=0;j<3;j++){
-   int y=163+j*79;if(cursor==j)box(38,y-22,721,70,a);
+  const char*items[]={"Ler gamelist.xml e limpar nomes","Buscar títulos online","Restaurar nomes originais","Conta ScreenScraper"};
+  const char*subtitle[]={"Usa os dados e nomes do cartão.","Baixa catálogos do Libretro. Wi-Fi necessário.","Volta aos títulos do índice, sem mudar as ROMs.","Configure a conta e baixe capas no aparelho."};
+  for(int j=0;j<4;j++){
+   int y=148+j*67;if(cursor==j)box(38,y-22,721,70,a);
    label(52,y,675,1,cursor==j?bg:white,items[j]);
    label(52,y+30,675,0,cursor==j?bg:muted,subtitle[j]);
   }
@@ -163,8 +163,8 @@ static int pageAction(int k){
   return 0;
  }
  if(page>=4&&(k==30||k==31)){page=9-page;cursor=0;readInfo(&games[rows[pos]]);return 0;}
- int n=page==3?3:page==5?6:5;
- if(k==29||k==32)cursor=(cursor+(k==29?n-1:1))%n;
+ int n=page==3?4:page==5?6:5;
+ if(k==29||k==32||(page==3&&(k==30||k==31)))cursor=(cursor+((k==29||k==30)?n-1:1))%n;
  if(k!=1)return 0;
  if(page==1){filter=cursor+1;tab=searching=pos=top=page=0;sys=-1;rebuild();}
  else if(page==2){
@@ -172,6 +172,7 @@ static int pageAction(int k){
   fprintf(f,"%d\n",cursor);if(fclose(f)||rename("lights.tmp","lights")){notice="Erro ao salvar";return 0;}
   led=cursor;save(2);return 44;
  }else if(page==3){
+  if(cursor==3){ssRead();page=8;cursor=0;return 0;}
   if(total){fetch(&games[0],cursor==0?"titles":cursor==1?"catalog":"original");batch=1;}
  }
  else if(page==4||cursor==5)fetch(&games[rows[pos]],"info");

@@ -1,9 +1,9 @@
 // Single active font atlas. Each stored row omits transparent margins.
 static int styling,styleRow;
-enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, LAYOUT, NSTYLE};
+enum {FACE, SCALE, GLASS, SCENE, PACE, WEIGHT, ENERGY, STATUSMODE, LAYOUT, LANG, NSTYLE};
 static int style[NSTYLE]={0,1,2,1,1,0,0},previous[NSTYLE];
-static const int limits[NSTYLE]={23,5,5,16,3,2,2,3,5};
-static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font","anton.font","jersey10.font","quantico.font","russoone.font","tomorrow.font","vt323.font","bangers.font","pressstart2p.font","silkscreen.font","electrolize.font","cousine.font"};
+static const int limits[NSTYLE]={25,5,5,19,3,2,2,3,5,5};
+static const char*fontFiles[]={"space.font","oxanium.font","barlow.font","rajdhani.font","tektur.font","ibmplexmono.font","orbitron.font","rubik.font","audiowide.font","changa.font","saira.font","exo2.font","anton.font","jersey10.font","quantico.font","russoone.font","tomorrow.font","vt323.font","bangers.font","pressstart2p.font","silkscreen.font","electrolize.font","cousine.font","librebaskerville.font","pixelifysans.font"};
 static int readPacked(FILE*f){
  for(int layer=0;layer<((int[]){1,2,3,1,3}[style[SCALE]])*3;layer++){
   for(int n=0;n<228;n++){
@@ -98,7 +98,23 @@ static void backdrop(int a){
    box(x,y,65,1,c);box(x+65,y,1,28,c);box(x+63,y+26,5,5,c);
   }
  }
- if(scene>=10){
+ if(scene>=16){
+  for(int j=0;j<36;j++){
+   int c=blend(bg,a,.22f);
+   sSetRenderDrawColor(r,c>>16,c>>8,c,255);
+   if(scene==16){
+    int x=(j*83+tick*5)%800;
+    sRenderDrawLine(r,sx(x),sy(130),sx((x+130)%800),sy(410));
+   }else if(scene==17){
+    int h=8+75*fabsf(sinf(j*.35f+tick*.08f));
+    box(j*22,420-h,10,h,blend(bg,a,.15f+.20f*j/36));
+   }else{
+    float t=j*.39f+tick*.05f,rad=25+j*4;
+    box(400+rad*cosf(t),273+rad*.65f*sinf(t),4,4,c);
+   }
+  }
+ }
+ if(scene>=10&&scene<16){
   for(int j=0;j<24;j++){
    int x=0,y=0,c=blend(bg,a,.18f+.15f*(j%4)/4.f);
    sSetRenderDrawColor(r,c>>16,c>>8,c,255);
@@ -154,8 +170,8 @@ static void backdrop(int a){
  }
 }
 static void appearanceView(int a){
- static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores","Layout"};
- static const char*values[][23]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323","Bangers","Press Start 2P","Silkscreen","Electrolize","Cousine"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito","Órbita","Pulso","Radar","Marés","Constelação","Sinal"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"},{"Dividido","Arte à esquerda","Cartões","Lista ampla","Cinema"}};
+ static const char*keys[]={"Fonte","Tamanho","Transparência","Fundo","Velocidade","Texto forte","Economia","Indicadores","Layout","Idioma"};
+ static const char*values[][25]={{"Space Grotesk","Oxanium","Barlow","Rajdhani","Tektur","Plex Mono","Orbitron","Rubik","Audiowide","Changa","Saira","Exo 2","Anton","Jersey 10","Quantico","Russo One","Tomorrow","VT323","Bangers","Press Start 2P","Silkscreen","Electrolize","Cousine","Libre Baskerville","Pixelify Sans"},{"Pequeno","Médio","Grande","Mini","Extra grande"},{"0%","20%","40%","60%","80%"},{"Parado","Estrelas","Grade neon","Ondas","Aurora","Chuva","Dobra","Serra","Pôr do sol","Circuito","Órbita","Pulso","Radar","Marés","Constelação","Sinal","Laser","Espectro","Vórtice"},{"Lenta","Normal","Rápida"},{"Não","Sim"},{"Não","Sim"},{"Ícones","Texto","Ícones + %"},{"Dividido","Arte à esquerda","Cartões","Lista ampla","Cinema"},{"Português","English","Español","Français","Deutsch"}};
  label(28,91,405,1,a,"Aparência");
  label(452,91,320,0,muted,"PRÉVIA AO VIVO");
  glass(26,123,398,290);glass(444,123,330,290);

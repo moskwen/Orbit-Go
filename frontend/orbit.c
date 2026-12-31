@@ -27,7 +27,7 @@ static Game games[MAX];
 static char *names[256];
 static int sizes[256],rows[MAX],recent[30];
 static char *tabs[]={"Consoles","Favoritos","Game Switcher","Ajustes"};
-static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de títulos","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari"};
+static char *options[]={"RetroArch clássico","Tema","Aparência","Trackball","Spinner","Arcade Explorer","LED Studio","Scraper de jogos e capas","Motor dos jogos","RetroArch Net","Wi-Fi","Catálogo de cores","Sair para o Atari"};
 static int diagnostic,testing,netAvailable,classic;
 static char *metadata[MAX];
 static pid_t scraping;
@@ -202,7 +202,9 @@ static unsigned codepoint(const char**p){
  }
  *p=(const char*)s;return c;
 }
+ #include "language.h"
 static void label(int x,int y,int max,int size,int c,const char*t){
+ t=translate(t);
  x=sx(x);y=sy(y);max=sx(max);
  typedef struct {SDL_Texture*z;char text[192];int width,size,color,face,bold;} Entry;
  static Entry cache[48];static unsigned next;
@@ -321,8 +323,10 @@ static void showcover(int id){
 #include "studio.h"
 #include "planet.h"
 #include "appearance.h"
+static void ssRead(void);
 #include "dashboard.h"
 #include "wheel.h"
+#include "screenscraper.h"
 static void alternateList(int a){
  int layout=style[LAYOUT],id=rows[pos];char line[100];
  if(layout==2){
@@ -369,7 +373,7 @@ static void alternateList(int a){
  if(cinema)label(445,365,310,0,muted,"SALA DE CINEMA  /  PRÉVIA");
 }
 static void draw(void){
- int a=accents[skin];char b[100];strong=style[WEIGHT];
+ uiLang=style[LANG];int a=accents[skin];char b[100];strong=style[WEIGHT];
  visible=(int[]){11,10,9,12,8}[style[SCALE]];
  percent=(int[]){100,100,100,90,110}[style[SCALE]];
  if(style[LAYOUT]==4&&list())visible=5;
@@ -436,7 +440,7 @@ static void draw(void){
  snprintf(b,sizeof b,"%d / %d",count?pos+1:0,count);label(667,446,124,0,a,b);
  if(quick&&count)quickView(a);
  if(popup&&count)studioView(&games[rows[pos]],a);
- if(page)dashboard(a);
+ if(page>=8)ssDraw(a);else if(page)dashboard(a);
  if(diagnostic){
   box(63,107,674,260,bg);box(63,107,674,4,a);
   label(90,158,610,2,white,"Teste de controles");
@@ -447,6 +451,7 @@ static void draw(void){
  sRenderPresent(r);
 }
 static int action(int k){
+ if(page>=8)return ssAction(k);
  if(styling){editAppearance(k);return 0;}
  if(k==8)k=2;
  if(k==9)k=5;
@@ -458,6 +463,7 @@ static int action(int k){
   popup=0;quick=1;quickRow=0;notice="";return 0;
  }
  if(k==13)k=6;
+ if((k==2||k==5)&&tab==3&&!page&&!popup){k=k==2?29:32;}
  if(k==2||k==5){if(page||popup)k=k==2?30:31;else if(tab==3||!count||count<=6)k=k==2?30:31;}
  if(page)return pageAction(k);
  if(!popup&&!list()&&tab==0&&(k==0||k==6)){
@@ -603,6 +609,7 @@ int main(int argc,char**argv){
   if(!strcmp(argv[2],"appearance")||!strcmp(argv[2],"appearance2")){skin=3;styling=1;styleRow=3;frame=!strcmp(argv[2],"appearance")?38:48;}
   if(!strcmp(argv[2],"wheel")){sys=-1;pos=systems>4?3:0;skin=3;compact=0;frame=44;rebuild();}
   if(!strcmp(argv[2],"cores")){readCores();page=7;cursor=0;}
+  if(!strcmp(argv[2],"account")){ssRead();page=8;cursor=0;}
   if(!strcmp(argv[2],"wifi")){page=6;cursor=0;}
   if(!strcmp(argv[2],"scraper")){page=3;cursor=1;skin=15;}
   if(!strcmp(argv[2],"media"))page=5;
@@ -629,6 +636,7 @@ int main(int argc,char**argv){
    if(done!=0){
     int code=done>0&&WIFEXITED(st)?WEXITSTATUS(st):7;
     notice=code==9?"Nada pendente neste trecho":code==0?"Mídia atualizada":code==3?"Mídia não encontrada":code==4?"Sistema sem fonte online":code==5?"Confira a rede e o relógio":"Erro ao buscar capa";
+    if(page==8){notice=code==0?"Capas atualizadas":code==11?"Conta ou limite da API recusado":code==5?"Falha de rede":code==3?"Nenhuma capa encontrada":"Falha no scraper";}
     if(page==7){notice=code==0?"Instalado no RetroArch Net":code==9?"Core preservado":code==5?"Confira Wi-Fi e relógio":"Falha ao verificar arquivo ou gravar no SD";readCores();}
     if(page==6){wifiRefresh=1;if(code==0)updateProgress();else notice="Não foi possível testar a rede";}
     if(page==3&&code==0){

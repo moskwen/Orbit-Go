@@ -1,8 +1,12 @@
-# Orbit Go 0.13 alpha · Atari GameStation Go
+# Orbit Go 0.14 alpha
 
-Aparência oferece 23 fontes, 16 fundos e cinco layouts para a biblioteca. Escolha em Ajustes → Aparência e salve com B. Os layouts incluem dividido, arte à esquerda, cartões, lista ampla e cinema. Nos cartões, selecione um jogo para abrir a prévia pelo Media Center. O cinema reserva mais altura por item. As animações novas incluem Órbita, Pulso, Radar, Marés, Constelação e Sinal. O modo econômico pausa animações após oito segundos sem uso.
+Em Ajustes → Scraper de jogos e capas → Conta ScreenScraper, informe usuário, senha, ID e senha de desenvolvedor pelo teclado do aparelho. START salva cada campo. Depois selecione Buscar capas da biblioteca. O serviço recebe nome, tamanho e SHA-1 do arquivo para identificar o jogo. A busca preserva capas existentes e usa uma consulta por vez. B cancela a operação.
 
-A interface foi testada no Mac. A validação na tela e nos controles do console continua pendente. Para atualizar um cartão com a 0.12, execute `python3 upgrade13.py /Volumes/atari`. Use `--restore` para voltar aos arquivos anteriores. O firmware, os jogos e os saves são preservados.
+A [API ScreenScraper](https://www.screenscraper.fr/webapi2.php) exige credenciais de desenvolvedor. Configure as suas credenciais autorizadas. A conta de usuário é opcional conforme o serviço. As credenciais ficam em screenscraper.cfg no cartão em texto simples. Evite compartilhar esse arquivo. A autenticação real depende da conta e ainda precisa ser testada no aparelho.
+
+Aparência oferece 25 fontes, 19 fundos e seleção de idioma em português, inglês, espanhol, francês e alemão. A tradução cobre os principais rótulos da interface. Algumas mensagens permanecem em português. L/R ajustam opções em Aparência e navegam nas opções de Ajustes.
+
+Para instalar em um cartão 0.13 execute `python3 upgrade14.py /Volumes/atari`. Use `--restore` para restaurar os arquivos anteriores.
 
 ![ARMv7 catalog](cores.png)
 

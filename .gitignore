@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local ScreenScraper credentials
+screenscraper.cfg
+screenscraper.tmp

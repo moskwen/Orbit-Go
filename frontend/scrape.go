@@ -6,6 +6,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"image"
@@ -238,6 +241,9 @@ func main() {
 		os.Exit(2)
 	}
 	mode, p := os.Args[1], os.Args[2]
+	if mode == "ssbatch" {
+		os.Exit(screenBatch())
+	}
 	if mode == "wifi" || mode == "reconnect" {
 		os.Exit(wifi(mode))
 	}
@@ -893,6 +899,119 @@ func installCore(name string) int {
 	}
 	if os.Rename(tmp.Name(), target) != nil {
 		return 6
+	}
+	return 0
+}
+
+// ScreenScraper credentials are read only from the local private configuration.
+func screenBatch() int {
+	raw, e := os.ReadFile("screenscraper.cfg")
+	if e != nil {
+		return 10
+	}
+	fields := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	if len(fields) != 4 || fields[0] == "" || fields[1] == "" {
+		return 10
+	}
+	index, e := os.Open("index.tsv")
+	if e != nil {
+		return 6
+	}
+	defer index.Close()
+	ids := map[string]string{"nes": "3", "snes": "4", "gameboy": "9", "gameboycolor": "10", "gameboyadvance": "12", "segagenesis": "1", "segamastersystem": "2", "segagamegear": "21", "atari2600": "26", "atari7800": "41", "atarilynx": "28", "mame": "75", "fbneo": "75", "cps1": "75", "cps2": "75", "cps3": "75", "pcengine": "31", "playstation": "57"}
+	scanner := bufio.NewScanner(index)
+	hits, tries := 0, 0
+	for scanner.Scan() {
+		cols := strings.Split(scanner.Text(), "\t")
+		if len(cols) < 2 {
+			continue
+		}
+		path := cols[1]
+		parts := strings.Split(path, "/")
+		if len(parts) != 2 || !filepath.IsLocal(path) {
+			continue
+		}
+		id := ids[strings.ToLower(strings.ReplaceAll(parts[0], " ", ""))]
+		if id == "" {
+			continue
+		}
+		var hash uint32 = 5381
+		for _, c := range []byte(path) {
+			hash = hash*33 + uint32(c)
+		}
+		out := fmt.Sprintf("covers/%08x.rgb", hash)
+		if _, e = os.Stat(out); e == nil {
+			continue
+		}
+		rom, e := os.Open(filepath.Join("/sdcard/Games", path))
+		if e != nil {
+			continue
+		}
+		stat, e := rom.Stat()
+		if e != nil || !stat.Mode().IsRegular() {
+			rom.Close()
+			continue
+		}
+		h := sha1.New()
+		_, e = io.Copy(h, rom)
+		rom.Close()
+		if e != nil {
+			continue
+		}
+		q := url.Values{"devid": {fields[0]}, "devpassword": {fields[1]}, "ssid": {fields[2]}, "sspassword": {fields[3]}, "softname": {"OrbitGo"}, "output": {"json"}, "systemeid": {id}, "romtype": {"rom"}, "romnom": {parts[1]}, "romtaille": {fmt.Sprint(stat.Size())}, "sha1": {hex.EncodeToString(h.Sum(nil))}}
+		req, _ := http.NewRequest("GET", "https://api.screenscraper.fr/api2/jeuInfos.php?"+q.Encode(), nil)
+		hc := http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		resp, err := hc.Do(req)
+		if err != nil {
+			return 5
+		} // Never log the URL or credentials.
+		if resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 429 {
+			resp.Body.Close()
+			return 11
+		}
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			return 5
+		}
+		var data struct {
+			Response struct {
+				Jeu struct {
+					Medias []struct {
+						Type string `json:"type"`
+						URL  string `json:"url"`
+					} `json:"medias"`
+				} `json:"jeu"`
+			} `json:"response"`
+		}
+		err = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&data)
+		resp.Body.Close()
+		tries++
+		if err != nil {
+			return 6
+		}
+		for _, m := range data.Response.Jeu.Medias {
+			u, err := url.Parse(m.URL)
+			if m.Type != "box-2D" || err != nil || u.Scheme != "https" || (u.Hostname() != "api.screenscraper.fr" && u.Hostname() != "www.screenscraper.fr") {
+				continue
+			}
+			res, err := hc.Get(u.String())
+			if err != nil {
+				return 5
+			}
+			if res.StatusCode == 200 && os.MkdirAll("covers", 0755) == nil && convert(io.LimitReader(res.Body, 12<<20), out) {
+				hits++
+			}
+			res.Body.Close()
+			break
+		}
+		os.WriteFile("media.progress", []byte(fmt.Sprintf("%d capas / %d consultas", hits, tries)), 0644)
+		time.Sleep(time.Second)
+	}
+	if scanner.Err() != nil {
+		return 6
+	}
+	if hits == 0 {
+		return 3
 	}
 	return 0
 }
