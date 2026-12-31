@@ -17,7 +17,8 @@ backup = ui / "backup-card-update"
 record = backup / "manifest.json"
 known = {
     "61f62f78721e1367eb5163c4e9b2a4767f0e48492cf763d78aaf7b0f19543196",
-    "b5daa1cc4d1fea6ec7c39f6c4d2a836e5116c8434f7ba213843f1407b6dc62ca",
+    "0e92c4242293fa392a21406851835f968d8e9fa9317ece987cb4e3f73753626e",
+    "bc15fb43ac0e02c1e0dab13ae117566fda2f71cedf96e870523203cd615e7d13",
 }
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
